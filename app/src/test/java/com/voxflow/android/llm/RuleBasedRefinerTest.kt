@@ -1,0 +1,63 @@
+package com.voxflow.android.llm
+
+import com.voxflow.android.domain.RefinementMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RuleBasedRefinerTest {
+
+    private val refiner = RuleBasedRefiner()
+
+    @Test
+    fun stripsFillersAndPunctuates() {
+        val raw = "um hey sarah uh i wanted to check in you know"
+        val out = refiner.refineSync(raw, RefinementMode.CLEAN)
+        assertFalse(out.contains("um", ignoreCase = true))
+        assertFalse(out.contains("uh", ignoreCase = true))
+        assertFalse(out.contains("you know", ignoreCase = true))
+        assertTrue(out.startsWith("Hey"))
+        assertTrue(out.endsWith("."))
+    }
+
+    @Test
+    fun resolvesSpokenSelfCorrection() {
+        val raw = "let's meet Tuesday, actually no, Thursday at 3 pm"
+        val out = refiner.refineSync(raw, RefinementMode.CLEAN)
+        assertFalse(out.contains("Tuesday"))
+        assertTrue(out.contains("Thursday"))
+    }
+
+    @Test
+    fun professionalExpandsContractions() {
+        val raw = "i'm gonna send it tomorrow because we're ready"
+        val out = refiner.refineSync(raw, RefinementMode.PROFESSIONAL)
+        assertTrue(out.contains("I am"))
+        assertTrue(out.contains("going to"))
+        assertTrue(out.contains("we are"))
+    }
+
+    @Test
+    fun bulletModeSplitsItems() {
+        val raw = "first update the readme then run the tests finally build the apk"
+        val out = refiner.refineSync(raw, RefinementMode.BULLETS)
+        val lines = out.lines()
+        assertTrue("Expected multiple bullets, got: $out", lines.size >= 3)
+        assertTrue(lines.all { it.startsWith("- ") })
+    }
+
+    @Test
+    fun devModeFormatsTechTermsAndGlossary() {
+        val raw = "check the fast api endpoint and pie torch model using voxflow"
+        val out = refiner.refineSync(raw, RefinementMode.DEVELOPER, glossary = listOf("VoxFlow"))
+        assertTrue(out.contains("FastAPI"))
+        assertTrue(out.contains("PyTorch"))
+        assertTrue(out.contains("VoxFlow"))
+    }
+
+    @Test
+    fun blankInputReturnsEmpty() {
+        assertEquals("", refiner.refineSync("   ", RefinementMode.CLEAN))
+    }
+}

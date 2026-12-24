@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+
+    <!-- Collapsed draggable bubble -->
+    <ImageButton
+        android:id="@+id/btn_overlay_bubble"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_mic_idle"
+        android:contentDescription="VoxFlow Bubble"
+        android:elevation="8dp"
+        android:src="@android:drawable/ic_btn_speak_now"
+        android:tint="#04101A" />
+
+    <!-- Expanded compact dictation card -->
+    <LinearLayout
+        android:id="@+id/layout_overlay_expanded"
+        android:layout_width="290dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_vox_panel"
+        android:elevation="10dp"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_overlay_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="VoxFlow • Ready"
+                android:textColor="#38BDF8"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_overlay_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_vox_pill"
+                android:minWidth="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="Clean"
+                android:textAllCaps="false"
+                android:textColor="#A78BFA"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_overlay_collapse"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_vox_panel"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:text="×"
+                android:textColor="#94A3B8"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_overlay_transcript"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="10dp"
+            android:maxLines="5"
+            android:minLines="2"
+            android:text="Tap Mic to dictate..."
+            android:textColor="#F1F5F9"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_overlay_record"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_vox_pill"
+                android:text="Mic"
+                android:textAllCaps="false"
+                android:textColor="#38BDF8"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_overlay_copy"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_vox_panel"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Copy"
+                android:textAllCaps="false"
+                android:textColor="#34D399"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_overlay_raw"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_vox_panel"
+                android:minWidth="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="Raw"
+                android:textAllCaps="false"
+                android:textColor="#A78BFA"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

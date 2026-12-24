@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#0B0F17"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Top toolbar: Mode chip, Live status, Revert Raw -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="8dp">
+
+        <Button
+            android:id="@+id/btn_ime_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_vox_pill"
+            android:minWidth="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="Clean"
+            android:textAllCaps="false"
+            android:textColor="#38BDF8"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_ime_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Tap mic to stream on-device"
+            android:textColor="#94A3B8"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_ime_revert"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_vox_panel"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="Raw"
+            android:textAllCaps="false"
+            android:textColor="#A78BFA"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Live level indicator bar -->
+    <ProgressBar
+        android:id="@+id/pb_ime_level"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginBottom="10dp"
+        android:max="100"
+        android:progress="0"
+        android:progressTint="#38BDF8" />
+
+    <!-- Main controls row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="84dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/btn_ime_switch"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:background="@drawable/bg_vox_panel"
+            android:contentDescription="Switch Keyboard"
+            android:src="@android:drawable/ic_menu_rotate"
+            android:tint="#F1F5F9" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/btn_ime_mic"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:background="@drawable/bg_mic_idle"
+            android:contentDescription="Dictate"
+            android:src="@android:drawable/ic_btn_speak_now"
+            android:tint="#04101A" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_ime_backspace"
+                android:layout_width="46dp"
+                android:layout_height="50dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_vox_panel"
+                android:text="⌫"
+                android:textColor="#F1F5F9"
+                android:textSize="18sp" />
+
+            <Button
+                android:id="@+id/btn_ime_enter"
+                android:layout_width="46dp"
+                android:layout_height="50dp"
+                android:background="@drawable/bg_vox_panel"
+                android:text="↵"
+                android:textColor="#38BDF8"
+                android:textSize="18sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
