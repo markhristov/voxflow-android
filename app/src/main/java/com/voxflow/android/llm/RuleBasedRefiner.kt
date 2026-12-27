@@ -5,9 +5,15 @@ import com.voxflow.android.domain.RefinementMode
 
 /**
  * Deterministic 0 ms offline fallback refiner.
- * Used when no LiteRT-LM model is downloaded yet or if LLM inference fails.
+ * Uses Android ICU-safe Unicode word boundaries (no (?U) flag, which Android's ICU rejects).
  */
 class RuleBasedRefiner : TranscriptRefiner {
+
+    companion object {
+        // Works identically on both Android ICU regex and Desktop JVM regex for Latin + Cyrillic
+        private const val WB_START = "(?<![\\p{L}\\p{N}])"
+        private const val WB_END = "(?![\\p{L}\\p{N}])"
+    }
 
     override val engineLabel: String = "Heuristic Refiner (instant)"
     override val isLoaded: Boolean = true
@@ -35,7 +41,6 @@ class RuleBasedRefiner : TranscriptRefiner {
         var text = rawTranscript.trim()
         if (text.isEmpty()) return ""
 
-        // Normalize whitespace and em-dashes
         text = text.replace(Regex("\\s+"), " ")
         text = text.replace("—", ", ").replace("–", ", ")
 
@@ -46,7 +51,10 @@ class RuleBasedRefiner : TranscriptRefiner {
         text = removeFillers(text, language)
 
         // 3. Remove immediate word stuttering ("the the" -> "the", "и и" -> "и")
-        text = text.replace(Regex("(?U)\\b([\\p{L}\\p{N}]+)(\\s+\\1\\b)+", RegexOption.IGNORE_CASE), "$1")
+        text = text.replace(
+            Regex("$WB_START([\\p{L}\\p{N}]+)(\\s+\\1$WB_END)+", RegexOption.IGNORE_CASE),
+            "$1"
+        )
 
         // 4. Clean punctuation spacing
         text = cleanupSpacingAndPunctuation(text)
@@ -69,46 +77,41 @@ class RuleBasedRefiner : TranscriptRefiner {
         var text = input
 
         if (language == DictationLanguage.BULGARIAN) {
-            // "забрави това" discards the clause immediately before it
             val bgScratch = Regex(
-                "(?U)(?:^|[.!?]\\s+)[^.!?]*?\\bзабрави това\\b[,\\s]*",
+                "(?:^|[.!?]\\s+)[^.!?]*?${WB_START}забрави това$WB_END[,\\s]*",
                 RegexOption.IGNORE_CASE
             )
             text = bgScratch.replace(text) { match ->
                 match.value.takeWhile { it == '.' || it == '!' || it == '?' || it == ' ' }
             }
 
-            // "вторник, всъщност не, четвъртък" or "в вторник, всъщност не, в четвъртък" -> "в четвъртък"
+            // "във вторник, всъщност не, в четвъртък" -> "в четвъртък"
             val bgPrepWordCorr = Regex(
-                "(?U)(?:\\b(?:в|във|на|за|от|до|с|със)\\s+)?([\\p{L}\\p{N}:]+)\\s*[,;]?\\s+(?:всъщност не|чакай не|не не|по-скоро|искам да кажа)\\s*[,;:]?\\s+((?:(?:в|във|на|за|от|до|с|със)\\s+)?[\\p{L}\\p{N}:]+)",
+                "(?:$WB_START(?:в|във|на|за|от|до|с|със)\\s+)?([\\p{L}\\p{N}:]+)\\s*[,;]?\\s+(?:всъщност не|чакай не|не не|по-скоро|искам да кажа)\\s*[,;:]?\\s+((?:(?:в|във|на|за|от|до|с|със)\\s+)?[\\p{L}\\p{N}:]+)",
                 RegexOption.IGNORE_CASE
             )
             text = bgPrepWordCorr.replace(text) { m -> m.groupValues[2] }
 
             text = text.replace(
-                Regex("(?U)\\b(?:всъщност не|чакай не|не не|искам да кажа)\\s*[,;:]?\\s*", RegexOption.IGNORE_CASE),
+                Regex("$WB_START(?:всъщност не|чакай не|не не|искам да кажа)$WB_END\\s*[,;:]?\\s*", RegexOption.IGNORE_CASE),
                 ""
             )
         }
 
-        // "scratch that" discards the clause immediately before it
         val scratchRegex = Regex(
             "(?:^|[.!?]\\s+)[^.!?]*?\\bscratch that\\b[,\\s]*",
             RegexOption.IGNORE_CASE
         )
         text = scratchRegex.replace(text) { match ->
-            val prefix = match.value.takeWhile { it == '.' || it == '!' || it == '?' || it == ' ' }
-            prefix
+            match.value.takeWhile { it == '.' || it == '!' || it == '?' || it == ' ' }
         }
 
-        // Replace "<old word(s)> actually no / wait no / I mean / sorry no <new>"
         val markerWordCorrection = Regex(
             "\\b([A-Za-z0-9:]+)\\s*[,;]?\\s+(?:actually no|wait no|sorry no|no wait|or rather|i mean)\\s*[,;:]?\\s+([A-Za-z0-9:]+)",
             RegexOption.IGNORE_CASE
         )
         text = markerWordCorrection.replace(text) { m -> m.groupValues[2] }
 
-        // Remove leftover standalone correction cue if no matched word preceded it
         text = text.replace(
             Regex("\\b(?:actually no|wait no|sorry no|no wait|i mean)\\s*[,;:]?\\s*", RegexOption.IGNORE_CASE),
             ""
@@ -124,20 +127,20 @@ class RuleBasedRefiner : TranscriptRefiner {
             val bgPhrases = listOf("в смисъл", "как да кажа", "така да се каже")
             for (phrase in bgPhrases) {
                 text = text.replace(
-                    Regex("(?U)[,\\s]*\\b${Regex.escape(phrase)}\\b[,\\s]*", RegexOption.IGNORE_CASE),
+                    Regex("[,\\s]*$WB_START${Regex.escape(phrase)}$WB_END[,\\s]*", RegexOption.IGNORE_CASE),
                     " "
                 )
             }
             text = text.replace(
-                Regex("(?U)[,\\s]*\\b(?:ъ+|ъъ+|мм+|ам+|амм+|ее+|хмм+)\\b[,\\s]*", RegexOption.IGNORE_CASE),
+                Regex("[,\\s]*$WB_START(?:ъ+|мм+|ам+|ее+|хмм+)$WB_END[,\\s]*", RegexOption.IGNORE_CASE),
                 " "
             )
             text = text.replace(
-                Regex("(?U),\\s*(?:значи|нали|ами|такова)\\s*(?=[,.!?]|$)", RegexOption.IGNORE_CASE),
+                Regex(",\\s*(?:значи|нали|ами|такова)$WB_END\\s*(?=[,.!?]|$)", RegexOption.IGNORE_CASE),
                 ""
             )
             text = text.replace(
-                Regex("(?U)(^|[.!?]\\s+)(?:ами|значи|такова)[,\\s]+", RegexOption.IGNORE_CASE),
+                Regex("(^|[.!?]\\s+)(?:ами|значи|такова)$WB_END[,\\s]+", RegexOption.IGNORE_CASE),
                 "$1"
             )
         }
@@ -155,13 +158,11 @@ class RuleBasedRefiner : TranscriptRefiner {
             )
         }
 
-        // Always-safe hesitation fillers
         text = text.replace(
             Regex("[,\\s]*\\b(?:uh+|um+|er+|ah+|hmm+|erm+)\\b[,\\s]*", RegexOption.IGNORE_CASE),
             " "
         )
 
-        // Comma-bracketed discourse fillers like ", like," or "basically,"
         text = text.replace(
             Regex(",\\s*(?:like|basically|literally)\\s*,", RegexOption.IGNORE_CASE),
             ","
@@ -212,7 +213,7 @@ class RuleBasedRefiner : TranscriptRefiner {
         if (out.isNotEmpty() && out.last() !in listOf('.', '!', '?', ':')) {
             val isQuestion = if (language == DictationLanguage.BULGARIAN) {
                 Regex(
-                    "(?U)(?:^(?:какво|къде|кога|защо|как|кой|коя|кое|кои|дали|може ли|искаш ли|ще може ли)\\b|\\bли\\b)",
+                    "(?:^(?:какво|къде|кога|защо|как|кой|коя|кое|кои|дали|може ли|искаш ли|ще може ли)$WB_END|${WB_START}ли$WB_END)",
                     RegexOption.IGNORE_CASE
                 ).containsMatchIn(out)
             } else {
@@ -257,7 +258,7 @@ class RuleBasedRefiner : TranscriptRefiner {
 
     private fun formatBullets(input: String, language: DictationLanguage): String {
         val splitRegex = if (language == DictationLanguage.BULGARIAN) {
-            Regex("(?U)(?:[.!?]+\\s+|\\b(?:първо|второ|трето|също така|след това|после|накрая)\\b[,\\s]*)", RegexOption.IGNORE_CASE)
+            Regex("(?:[.!?]+\\s+|$WB_START(?:първо|второ|трето|също така|след това|после|накрая)$WB_END[,\\s]*)", RegexOption.IGNORE_CASE)
         } else {
             Regex("(?:[.!?]+\\s+|\\b(?:first|second|third|also|next|then|finally|and then)\\b[,\\s]*)", RegexOption.IGNORE_CASE)
         }
@@ -307,7 +308,7 @@ class RuleBasedRefiner : TranscriptRefiner {
         for (term in glossary) {
             val clean = term.trim()
             if (clean.length < 2) continue
-            text = text.replace(Regex("\\b${Regex.escape(clean)}\\b", RegexOption.IGNORE_CASE), clean)
+            text = text.replace(Regex("$WB_START${Regex.escape(clean)}$WB_END", RegexOption.IGNORE_CASE), clean)
         }
         return text
     }

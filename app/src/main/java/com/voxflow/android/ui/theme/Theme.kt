@@ -9,28 +9,31 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/**
+ * Calm, eye-friendly warm-charcoal palette with soft sage-teal & muted lavender accents.
+ */
 object VoxColors {
-    val Background = Color(0xFF090C12)
-    val Surface = Color(0xFF111622)
-    val SurfaceElevated = Color(0xFF182032)
-    val SurfaceHighlight = Color(0xFF212B42)
-    val Outline = Color(0xFF232E45)
-    val TextPrimary = Color(0xFFF8FAFC)
-    val TextSecondary = Color(0xFF94A3B8)
-    val TextMuted = Color(0xFF64748B)
-    val Cyan = Color(0xFF38BDF8)
-    val CyanGlow = Color(0xFF0EA5E9)
-    val Violet = Color(0xFFA78BFA)
-    val Emerald = Color(0xFF10B981)
-    val Rose = Color(0xFFF43F5E)
-    val Amber = Color(0xFFF59E0B)
+    val Background = Color(0xFF13151A)
+    val Surface = Color(0xFF1B1F27)
+    val SurfaceElevated = Color(0xFF232833)
+    val SurfaceHighlight = Color(0xFF2C3342)
+    val Outline = Color(0xFF303847)
+    val TextPrimary = Color(0xFFECEFF4)
+    val TextSecondary = Color(0xFFA3ADB8)
+    val TextMuted = Color(0xFF6E7887)
+    val Cyan = Color(0xFF5EC4B6)       // Soft sage-teal (primary accent)
+    val CyanGlow = Color(0xFF47A99C)
+    val Violet = Color(0xFF9BA8E5)     // Gentle periwinkle lavender (AI polish)
+    val Emerald = Color(0xFF6CC497)    // Calm meadow green (ready/additions)
+    val Rose = Color(0xFFE86F68)       // Warm terracotta coral (recording/deletions)
+    val Amber = Color(0xFFE5B567)      // Soft warm sand (notices)
 }
 
 private val VoxDarkScheme = darkColorScheme(
     primary = VoxColors.Cyan,
-    onPrimary = Color(0xFF03131F),
+    onPrimary = Color(0xFF0A1D1B),
     secondary = VoxColors.Violet,
-    onSecondary = Color(0xFF130B29),
+    onSecondary = Color(0xFF14182E),
     tertiary = VoxColors.Emerald,
     background = VoxColors.Background,
     onBackground = VoxColors.TextPrimary,
