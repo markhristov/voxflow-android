@@ -118,7 +118,6 @@ fun DictateScreen(
     onContinueListening: () -> Unit,
     onStop: () -> Unit,
     onModeSelected: (RefinementMode) -> Unit,
-    onLanguageSelected: (DictationLanguage) -> Unit,
     onUpdateRefinedText: (String) -> Unit,
     onDeleteRecord: (String) -> Unit,
     onRunSampleDemo: () -> Unit,
@@ -206,14 +205,21 @@ fun DictateScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Segmented EN | BG Language Switcher
-                LanguageSegmentedPill(
-                    active = settings.activeLanguage,
-                    onSelect = { lang ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onLanguageSelected(lang)
-                    }
-                )
+                // Passive status badge (no manual language toggle)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = VoxColors.Surface,
+                    border = BorderStroke(1.dp, VoxColors.Outline),
+                    modifier = Modifier.clickable { onNavigateToModels() }
+                ) {
+                    Text(
+                        text = if (asrReady) "Auto EN · BG" else "Get Model →",
+                        color = if (asrReady) VoxColors.Cyan else VoxColors.Amber,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
 
                 // History Sheet Button
                 Surface(
@@ -252,11 +258,7 @@ fun DictateScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (settings.activeLanguage == DictationLanguage.BULGARIAN) {
-                            "Изтегли българския модел (68 MB) за офлайн диктовка"
-                        } else {
-                            "Download ${asrName} to enable offline voice"
-                        },
+                        text = "Download $asrName for automatic EN + BG voice",
                         style = MaterialTheme.typography.bodySmall,
                         color = VoxColors.Amber,
                         modifier = Modifier.weight(1f)
@@ -318,7 +320,7 @@ fun DictateScreen(
                                     color = VoxColors.TextPrimary
                                 )
                                 Text(
-                                    text = "• Live (${state.activeLanguage.nativeLabel})",
+                                    text = "• Live",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = VoxColors.Cyan
                                 )
@@ -382,7 +384,7 @@ fun DictateScreen(
 
                         PipelineStage.IDLE -> {
                             Text(
-                                text = if (settings.activeLanguage == DictationLanguage.BULGARIAN) "Български • Офлайн" else "English • Offline",
+                                text = "Auto-detect • EN & BG",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = VoxColors.TextMuted
                             )
@@ -429,20 +431,12 @@ fun DictateScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = if (settings.activeLanguage == DictationLanguage.BULGARIAN) {
-                                        "Натисни микрофона и говори"
-                                    } else {
-                                        "Tap the mic and start speaking"
-                                    },
+                                    text = "Tap the mic and start speaking",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = VoxColors.TextSecondary
                                 )
                                 Text(
-                                    text = if (settings.activeLanguage == DictationLanguage.BULGARIAN) {
-                                        "Думите се изписват на живо и се изчистват при стоп."
-                                    } else {
-                                        "Words stream live and polish cleanly when you stop."
-                                    },
+                                    text = "Speak English, Bulgarian, or mix both — detected automatically.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = VoxColors.TextMuted
                                 )
@@ -460,7 +454,7 @@ fun DictateScreen(
                                     ) {
                                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = VoxColors.Cyan, modifier = Modifier.size(16.dp))
                                         Text(
-                                            text = if (settings.activeLanguage == DictationLanguage.BULGARIAN) "Тест с пример" else "Try sample",
+                                            text = "Try bilingual demo",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = VoxColors.Cyan
                                         )
@@ -480,7 +474,7 @@ fun DictateScreen(
                         PipelineStage.LISTENING -> {
                             if (state.committedText.isBlank() && state.interimText.isBlank()) {
                                 Text(
-                                    text = if (settings.activeLanguage == DictationLanguage.BULGARIAN) "Слушам..." else "Listening...",
+                                    text = "Listening...",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = VoxColors.Cyan.copy(alpha = 0.75f),
                                     fontStyle = FontStyle.Italic

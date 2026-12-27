@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 private val Context.voxFlowDataStore: DataStore<Preferences> by preferencesDataStore(name = "voxflow_settings")
 
 data class UserSettings(
-    val activeAsrModelId: String = "sherpa-zipformer-kroko-en",
+    val activeAsrModelId: String = "sherpa-parakeet-tdt-v3-int8",
     val activeLanguage: DictationLanguage = DictationLanguage.ENGLISH,
     val activeLlmModelId: String = "qwen3-1.7b-litertlm",
     val importedLlmPath: String? = null,
@@ -69,7 +69,7 @@ class SettingsRepository(private val context: Context) {
             ?: DictationLanguage.ENGLISH
 
         UserSettings(
-            activeAsrModelId = prefs[Keys.ACTIVE_ASR_MODEL] ?: "sherpa-zipformer-kroko-en",
+            activeAsrModelId = prefs[Keys.ACTIVE_ASR_MODEL] ?: "sherpa-parakeet-tdt-v3-int8",
             activeLanguage = language,
             activeLlmModelId = prefs[Keys.ACTIVE_LLM_MODEL] ?: "qwen3-1.7b-litertlm",
             importedLlmPath = prefs[Keys.IMPORTED_LLM_PATH],

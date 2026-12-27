@@ -45,7 +45,13 @@ class RuleBasedRefiner : TranscriptRefiner {
         text = text.replace("—", ", ").replace("–", ", ")
 
         val hasCyrillic = text.any { it in '\u0400'..'\u04FF' }
-        val runBgRules = language == DictationLanguage.BULGARIAN || hasCyrillic
+        val hasLatin = text.any { it in 'A'..'Z' || it in 'a'..'z' }
+        val effectiveLang = when {
+            hasCyrillic && !hasLatin -> DictationLanguage.BULGARIAN
+            hasLatin && !hasCyrillic -> DictationLanguage.ENGLISH
+            else -> language
+        }
+        val runBgRules = effectiveLang == DictationLanguage.BULGARIAN || hasCyrillic
 
         // 1. Resolve spoken self-corrections (EN & BG)
         text = resolveSelfCorrections(text, runBgRules)
@@ -64,10 +70,10 @@ class RuleBasedRefiner : TranscriptRefiner {
 
         // 5. Apply mode-specific formatting
         text = when (mode) {
-            RefinementMode.CLEAN -> finalizeSentences(text, language)
-            RefinementMode.PROFESSIONAL -> polishProfessional(finalizeSentences(text, language), language)
-            RefinementMode.BULLETS -> formatBullets(text, language)
-            RefinementMode.DEVELOPER -> applyDevFormatting(finalizeSentences(text, language))
+            RefinementMode.CLEAN -> finalizeSentences(text, effectiveLang)
+            RefinementMode.PROFESSIONAL -> polishProfessional(finalizeSentences(text, effectiveLang), effectiveLang)
+            RefinementMode.BULLETS -> formatBullets(text, effectiveLang)
+            RefinementMode.DEVELOPER -> applyDevFormatting(finalizeSentences(text, effectiveLang))
         }
 
         // 6. Enforce exact custom glossary casing

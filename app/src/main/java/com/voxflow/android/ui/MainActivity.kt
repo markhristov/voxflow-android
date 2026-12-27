@@ -173,7 +173,6 @@ class MainActivity : ComponentActivity() {
                                         pipeline.setMode(mode)
                                     }
                                 },
-                                onLanguageSelected = { lang -> pipeline.setLanguage(lang) },
                                 onUpdateRefinedText = { edited -> pipeline.updateRefinedText(edited) },
                                 onDeleteRecord = { id -> scope.launch { historyRepo.deleteRecord(id) } },
                                 onRunSampleDemo = { pipeline.runSampleDemo() },
@@ -188,12 +187,11 @@ class MainActivity : ComponentActivity() {
                                 onDownloadAsr = { id ->
                                     val info = ModelCatalog.findAsr(id)
                                     downloader.downloadAsrModel(info) {
-                                        scope.launch { settingsRepo.setActiveLanguage(info.language, id) }
+                                        scope.launch { settingsRepo.setActiveAsrModel(id) }
                                     }
                                 },
                                 onSelectAsr = { id ->
-                                    val info = ModelCatalog.findAsr(id)
-                                    scope.launch { settingsRepo.setActiveLanguage(info.language, id) }
+                                    scope.launch { settingsRepo.setActiveAsrModel(id) }
                                 },
                                 onDeleteAsr = { id -> downloader.deleteAsrModel(ModelCatalog.findAsr(id)) },
                                 onDownloadLlm = { id ->

@@ -3,7 +3,9 @@ package com.voxflow.android.pipeline
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.voxflow.android.asr.ParakeetWindowedStreamingEngine
 import com.voxflow.android.asr.SherpaOnnxStreamingEngine
+import com.voxflow.android.asr.StreamingAsrEngine
 import com.voxflow.android.audio.AudioCaptureManager
 import com.voxflow.android.data.HistoryRepository
 import com.voxflow.android.data.SettingsRepository
@@ -16,6 +18,7 @@ import com.voxflow.android.domain.RefinementMode
 import com.voxflow.android.domain.TranscriptState
 import com.voxflow.android.llm.LiteRtLmRefiner
 import com.voxflow.android.llm.RuleBasedRefiner
+import com.voxflow.android.models.AsrEngineType
 import com.voxflow.android.models.ModelCatalog
 import com.voxflow.android.models.ModelDownloadManager
 import kotlinx.coroutines.CoroutineScope
@@ -34,12 +37,8 @@ import java.util.UUID
 /**
  * Shared application-scoped two-pass voice pipeline controller.
  *
- * Used simultaneously by:
- * 1. Standalone Jetpack Compose App
- * 2. System-Wide Voice Keyboard (VoxFlowImeService)
- * 3. Floating Overlay Bubble (FloatingVoiceOverlayService)
- *
- * Sharing this single instance guarantees ASR & LLM weights are loaded into RAM only once.
+ * Automatically supports 25 languages (English, Bulgarian & more) in the same transcript
+ * via NVIDIA Parakeet TDT 0.6B v3 (default), or lightweight single-language Zipformer models.
  */
 class VoicePipelineController(
     private val context: Context,
@@ -49,18 +48,17 @@ class VoicePipelineController(
 ) {
     companion object {
         private const val TAG = "VoicePipeline"
-        const val SAMPLE_RAW_DEMO =
-            "Um, hey Sarah, so basically I wanted to check if we can meet Tuesday, actually no, Thursday at 3 pm? " +
-                "Oh and uh please make sure the fast API endpoint and the jetpack compose UI are ready for the demo, you know."
-        const val SAMPLE_RAW_DEMO_BG =
-            "Ъъ, здравей Мария, значи исках да питам дали можем да се видим във вторник, всъщност не, в четвъртък в 3 часа, нали? " +
-                "Ами и провери дали FastAPI сървърът е готов за демото."
+        const val SAMPLE_BILINGUAL_DEMO =
+            "Ъъ, здравей екип, um let's push the FastAPI update във вторник, всъщност не, в четвъртък at 3 pm, нали."
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val audioCapture = AudioCaptureManager()
-    private val asrEngine = SherpaOnnxStreamingEngine()
+    private val parakeetEngine = ParakeetWindowedStreamingEngine()
+    private val zipformerEngine = SherpaOnnxStreamingEngine()
+    private var currentEngine: StreamingAsrEngine = parakeetEngine
+
     private val llmRefiner = LiteRtLmRefiner(context)
     private val fallbackRefiner = RuleBasedRefiner()
 
@@ -70,7 +68,7 @@ class VoicePipelineController(
     private val _settings = MutableStateFlow(UserSettings())
     val settings: StateFlow<UserSettings> = _settings.asStateFlow()
 
-    private val _llmStatusLabel = MutableStateFlow("Heuristic Refiner (no LLM downloaded)")
+    private val _llmStatusLabel = MutableStateFlow("Heuristic Refiner (instant)")
     val llmStatusLabel: StateFlow<String> = _llmStatusLabel.asStateFlow()
 
     private val _isLlmLoading = MutableStateFlow(false)
@@ -80,9 +78,6 @@ class VoicePipelineController(
     private var firstWordRecorded: Boolean = false
     private var activeRefinementJob: Job? = null
     private var preservedPrefix: String = ""
-    private var activeLiveUpdateCallback: ((committed: String, interim: String) -> Unit)? = null
-    @Volatile
-    private var isHotSwapping: Boolean = false
 
     init {
         scope.launch {
@@ -92,14 +87,9 @@ class VoicePipelineController(
             settingsRepository.settingsFlow.collect { updated ->
                 val prev = _settings.value
                 _settings.value = updated
-                _state.update {
-                    it.copy(
-                        activeMode = updated.refinementMode,
-                        activeLanguage = updated.activeLanguage
-                    )
-                }
-                if (asrEngine.isLoaded && prev.customGlossary != updated.customGlossary) {
-                    asrEngine.setKeyterms(updated.customGlossary)
+                _state.update { it.copy(activeMode = updated.refinementMode) }
+                if (currentEngine.isLoaded && prev.customGlossary != updated.customGlossary) {
+                    currentEngine.setKeyterms(updated.customGlossary)
                 }
             }
         }
@@ -133,7 +123,7 @@ class VoicePipelineController(
     suspend fun warmupLlmIfAvailable() {
         val file = activeLlmFile()
         if (file == null) {
-            _llmStatusLabel.value = "Heuristic Refiner (instant offline)"
+            _llmStatusLabel.value = "Heuristic Refiner (instant)"
             return
         }
         if (llmRefiner.isLoaded) {
@@ -152,7 +142,7 @@ class VoicePipelineController(
             onSuccess = { label -> _llmStatusLabel.value = label },
             onFailure = { err ->
                 Log.w(TAG, "LLM load failed, using fallback refiner", err)
-                _llmStatusLabel.value = "Heuristic Refiner (LLM failed: ${err.message?.take(40)})"
+                _llmStatusLabel.value = "Heuristic Refiner (LLM failed)"
             }
         )
     }
@@ -171,94 +161,6 @@ class VoicePipelineController(
         _state.update { it.copy(activeMode = mode) }
     }
 
-    fun setLanguage(language: DictationLanguage) {
-        val currentAsr = ModelCatalog.findAsr(_settings.value.activeAsrModelId)
-        val targetAsr = if (currentAsr.language == language) {
-            currentAsr
-        } else {
-            ModelCatalog.asrModels.firstOrNull {
-                it.language == language && downloadManager.isAsrInstalled(it)
-            } ?: ModelCatalog.defaultAsrForLanguage(language)
-        }
-
-        if (_state.value.stage == PipelineStage.LISTENING && currentAsr.id != targetAsr.id) {
-            hotSwapLanguageWhileListening(language, targetAsr)
-            return
-        }
-
-        scope.launch {
-            settingsRepository.setActiveLanguage(language, targetAsr.id)
-        }
-        _state.update { it.copy(activeLanguage = language) }
-    }
-
-    private fun hotSwapLanguageWhileListening(
-        language: DictationLanguage,
-        targetAsr: com.voxflow.android.models.AsrModelInfo
-    ) {
-        if (isHotSwapping) return
-        if (!downloadManager.isAsrInstalled(targetAsr)) {
-            // Keep current recording running, just notify user via errorMessage hint without stopping
-            _state.update {
-                it.copy(errorMessage = "Download ${targetAsr.displayName} in Models to switch to ${language.nativeLabel}")
-            }
-            return
-        }
-
-        isHotSwapping = true
-        scope.launch {
-            try {
-                // 1. Pause mic & flush current language segment, preserving all spoken text
-                audioCapture.stop()
-                delay(120)
-                val flushedSegment = asrEngine.stopStream()
-                val combinedSoFar = listOf(preservedPrefix.trim(), flushedSegment.trim())
-                    .filter { it.isNotEmpty() }
-                    .joinToString(" ")
-                    .ifBlank { _state.value.liveCombinedText }
-                preservedPrefix = combinedSoFar
-
-                settingsRepository.setActiveLanguage(language, targetAsr.id)
-                _state.update {
-                    it.copy(
-                        activeLanguage = language,
-                        committedText = preservedPrefix,
-                        interimText = "",
-                        errorMessage = null,
-                        metrics = it.metrics.copy(asrEngineName = targetAsr.displayName)
-                    )
-                }
-
-                // 2. Load the new language's streaming model & resume mic into the same transcript
-                val modelDir = downloadManager.getAsrDirectory(targetAsr)
-                asrEngine.loadModel(modelDir, 0, targetAsr.displayName)
-                asrEngine.setKeyterms(_settings.value.customGlossary)
-
-                startAsrAndAudio(activeLiveUpdateCallback)
-            } catch (e: Throwable) {
-                Log.e(TAG, "Language hot-swap failed", e)
-                _state.update {
-                    it.copy(
-                        stage = PipelineStage.ERROR,
-                        errorMessage = "Failed to switch to ${language.label}: ${e.message}",
-                        amplitude = 0f
-                    )
-                }
-            } finally {
-                isHotSwapping = false
-            }
-        }
-    }
-
-    fun toggleLanguage() {
-        val next = if (_settings.value.activeLanguage == DictationLanguage.ENGLISH) {
-            DictationLanguage.BULGARIAN
-        } else {
-            DictationLanguage.ENGLISH
-        }
-        setLanguage(next)
-    }
-
     fun toggleShowRaw() {
         _state.update { it.copy(showingRaw = !it.showingRaw) }
     }
@@ -273,14 +175,10 @@ class VoicePipelineController(
         activeRefinementJob?.cancel()
         audioCapture.stop()
         if (_state.value.stage == PipelineStage.LISTENING) {
-            asrEngine.stopStream()
+            currentEngine.stopStream()
         }
         preservedPrefix = ""
-        activeLiveUpdateCallback = null
-        _state.value = TranscriptState(
-            activeMode = _settings.value.refinementMode,
-            activeLanguage = _settings.value.activeLanguage
-        )
+        _state.value = TranscriptState(activeMode = _settings.value.refinementMode)
     }
 
     fun continueListening(
@@ -305,7 +203,6 @@ class VoicePipelineController(
             return
         }
         activeRefinementJob?.cancel()
-        activeLiveUpdateCallback = onLiveUpdate
         preservedPrefix = initialPrefix.trim()
 
         val asrInfo = ModelCatalog.findAsr(_settings.value.activeAsrModelId)
@@ -313,8 +210,7 @@ class VoicePipelineController(
             _state.value = TranscriptState(
                 stage = PipelineStage.ERROR,
                 errorMessage = "Download ${asrInfo.displayName} in the Models tab to start live dictation.",
-                activeMode = _settings.value.refinementMode,
-                activeLanguage = _settings.value.activeLanguage
+                activeMode = _settings.value.refinementMode
             )
             return
         }
@@ -323,15 +219,26 @@ class VoicePipelineController(
             stage = PipelineStage.LOADING_ASR,
             committedText = preservedPrefix,
             activeMode = _settings.value.refinementMode,
-            activeLanguage = _settings.value.activeLanguage,
             metrics = LatencyMetrics(asrEngineName = asrInfo.displayName)
         )
 
         scope.launch {
             try {
+                val targetEngine: StreamingAsrEngine = when (asrInfo.engineType) {
+                    AsrEngineType.PARAKEET_MULTILINGUAL -> {
+                        if (zipformerEngine.isLoaded) zipformerEngine.release()
+                        parakeetEngine
+                    }
+                    AsrEngineType.ZIPFORMER_STREAMING -> {
+                        if (parakeetEngine.isLoaded) parakeetEngine.release()
+                        zipformerEngine
+                    }
+                }
+                currentEngine = targetEngine
+
                 val modelDir = downloadManager.getAsrDirectory(asrInfo)
-                asrEngine.loadModel(modelDir, 0, asrInfo.displayName)
-                asrEngine.setKeyterms(_settings.value.customGlossary)
+                currentEngine.loadModel(modelDir, 0, asrInfo.displayName)
+                currentEngine.setKeyterms(_settings.value.customGlossary)
 
                 streamStartMs = SystemClock.elapsedRealtime()
                 firstWordRecorded = false
@@ -346,9 +253,54 @@ class VoicePipelineController(
                     )
                 }
 
-                startAsrAndAudio(onLiveUpdate)
+                currentEngine.startStream(
+                    onTranscript = { committed, interim ->
+                        val fullCommitted = listOf(preservedPrefix, committed.trim())
+                            .filter { it.isNotEmpty() }
+                            .joinToString(" ")
+                        val hasWords = fullCommitted.isNotBlank() || interim.isNotBlank()
+                        val ttfw = if (hasWords && !firstWordRecorded) {
+                            firstWordRecorded = true
+                            SystemClock.elapsedRealtime() - streamStartMs
+                        } else {
+                            _state.value.metrics.timeToFirstWordMs
+                        }
+                        _state.update { cur ->
+                            if (cur.stage != PipelineStage.LISTENING) cur
+                            else cur.copy(
+                                committedText = fullCommitted,
+                                interimText = interim,
+                                metrics = cur.metrics.copy(timeToFirstWordMs = ttfw)
+                            )
+                        }
+                        onLiveUpdate?.invoke(fullCommitted, interim)
+                    },
+                    onError = { msg ->
+                        _state.update {
+                            it.copy(stage = PipelineStage.ERROR, errorMessage = msg, amplitude = 0f)
+                        }
+                        audioCapture.stop()
+                    }
+                )
 
-                // Warm up LLM asynchronously while the user is speaking!
+                audioCapture.start(
+                    scope = scope,
+                    onAudioChunk = { samples, sampleRate ->
+                        currentEngine.feedAudio(samples, sampleRate)
+                    },
+                    onAmplitude = { amp ->
+                        _state.update { cur ->
+                            if (cur.stage == PipelineStage.LISTENING) cur.copy(amplitude = amp) else cur
+                        }
+                    },
+                    onError = { msg ->
+                        _state.update {
+                            it.copy(stage = PipelineStage.ERROR, errorMessage = msg, amplitude = 0f)
+                        }
+                    }
+                )
+
+                // Warm up LLM asynchronously while speaking
                 if (_settings.value.autoRefineOnStop && !llmRefiner.isLoaded && activeLlmFile() != null) {
                     launch { warmupLlmIfAvailable() }
                 }
@@ -357,62 +309,10 @@ class VoicePipelineController(
                 _state.value = TranscriptState(
                     stage = PipelineStage.ERROR,
                     errorMessage = "Could not start ASR: ${e.message}",
-                    activeMode = _settings.value.refinementMode,
-                    activeLanguage = _settings.value.activeLanguage
+                    activeMode = _settings.value.refinementMode
                 )
             }
         }
-    }
-
-    private fun startAsrAndAudio(
-        onLiveUpdate: ((committed: String, interim: String) -> Unit)?
-    ) {
-        asrEngine.startStream(
-            onTranscript = { committed, interim ->
-                val fullCommitted = listOf(preservedPrefix, committed.trim())
-                    .filter { it.isNotEmpty() }
-                    .joinToString(" ")
-                val hasWords = fullCommitted.isNotBlank() || interim.isNotBlank()
-                val ttfw = if (hasWords && !firstWordRecorded) {
-                    firstWordRecorded = true
-                    SystemClock.elapsedRealtime() - streamStartMs
-                } else {
-                    _state.value.metrics.timeToFirstWordMs
-                }
-                _state.update { cur ->
-                    if (cur.stage != PipelineStage.LISTENING) cur
-                    else cur.copy(
-                        committedText = fullCommitted,
-                        interimText = interim,
-                        metrics = cur.metrics.copy(timeToFirstWordMs = ttfw)
-                    )
-                }
-                onLiveUpdate?.invoke(fullCommitted, interim)
-            },
-            onError = { msg ->
-                _state.update {
-                    it.copy(stage = PipelineStage.ERROR, errorMessage = msg, amplitude = 0f)
-                }
-                audioCapture.stop()
-            }
-        )
-
-        audioCapture.start(
-            scope = scope,
-            onAudioChunk = { samples, sampleRate ->
-                asrEngine.feedAudio(samples, sampleRate)
-            },
-            onAmplitude = { amp ->
-                _state.update { cur ->
-                    if (cur.stage == PipelineStage.LISTENING) cur.copy(amplitude = amp) else cur
-                }
-            },
-            onError = { msg ->
-                _state.update {
-                    it.copy(stage = PipelineStage.ERROR, errorMessage = msg, amplitude = 0f)
-                }
-            }
-        )
     }
 
     fun stopAndRefine(
@@ -425,16 +325,14 @@ class VoicePipelineController(
 
         activeRefinementJob?.cancel()
         activeRefinementJob = scope.launch {
-            // Brief flush so Sherpa-ONNX finishes decoding the trailing 180 ms
             delay(180)
             val fallbackCombined = _state.value.liveCombinedText
-            val tail = asrEngine.stopStream().trim()
+            val tail = currentEngine.stopStream().trim()
             val stoppedRaw = listOf(preservedPrefix, tail)
                 .filter { it.isNotEmpty() }
                 .joinToString(" ")
                 .ifBlank { fallbackCombined }
             preservedPrefix = ""
-            activeLiveUpdateCallback = null
 
             if (stoppedRaw.isBlank()) {
                 _state.value = TranscriptState(
@@ -489,24 +387,21 @@ class VoicePipelineController(
     fun runSampleDemo() {
         activeRefinementJob?.cancel()
         audioCapture.stop()
-        val lang = _settings.value.activeLanguage
-        val sample = if (lang == DictationLanguage.BULGARIAN) SAMPLE_RAW_DEMO_BG else SAMPLE_RAW_DEMO
         activeRefinementJob = scope.launch {
             _state.value = TranscriptState(
                 stage = PipelineStage.REFINING,
-                rawFinalText = sample,
+                rawFinalText = SAMPLE_BILINGUAL_DEMO,
                 activeMode = _settings.value.refinementMode,
-                activeLanguage = lang,
                 metrics = LatencyMetrics(
-                    timeToFirstWordMs = 185L,
-                    audioDurationMs = 9_400L,
-                    asrEngineName = "Sample (${lang.nativeLabel})"
+                    timeToFirstWordMs = 190L,
+                    audioDurationMs = 7_200L,
+                    asrEngineName = "Sample (Auto EN + BG)"
                 )
             )
             runRefinement(
-                rawText = sample,
+                rawText = SAMPLE_BILINGUAL_DEMO,
                 mode = _settings.value.refinementMode,
-                audioDurationMs = 9_400L,
+                audioDurationMs = 7_200L,
                 onComplete = null
             )
         }
@@ -532,7 +427,11 @@ class VoicePipelineController(
         val startRefineMs = SystemClock.elapsedRealtime()
         var refineTtftMs: Long? = null
         var refinerName: String
-        val activeLang = _settings.value.activeLanguage
+        val detectedLang = if (rawText.any { it in '\u0400'..'\u04FF' } && rawText.none { it in 'A'..'Z' || it in 'a'..'z' }) {
+            DictationLanguage.BULGARIAN
+        } else {
+            DictationLanguage.ENGLISH
+        }
 
         val refined = if (llmRefiner.isLoaded || activeLlmFile() != null) {
             if (!llmRefiner.isLoaded) {
@@ -545,7 +444,7 @@ class VoicePipelineController(
                         rawTranscript = rawText,
                         mode = mode,
                         glossary = _settings.value.customGlossary,
-                        language = activeLang
+                        language = detectedLang
                     ) { partial ->
                         if (refineTtftMs == null && partial.isNotBlank()) {
                             refineTtftMs = SystemClock.elapsedRealtime() - startRefineMs
@@ -555,15 +454,15 @@ class VoicePipelineController(
                 } catch (e: Throwable) {
                     Log.w(TAG, "LiteRT-LM refinement failed, falling back to heuristic", e)
                     refinerName = "${fallbackRefiner.engineLabel} (fallback)"
-                    fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, activeLang)
+                    fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, detectedLang)
                 }
             } else {
                 refinerName = fallbackRefiner.engineLabel
-                fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, activeLang)
+                fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, detectedLang)
             }
         } else {
             refinerName = fallbackRefiner.engineLabel
-            fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, activeLang)
+            fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, detectedLang)
         }
 
         val totalRefineMs = (SystemClock.elapsedRealtime() - startRefineMs).coerceAtLeast(1L)
@@ -601,7 +500,8 @@ class VoicePipelineController(
 
     fun release() {
         audioCapture.stop()
-        asrEngine.release()
+        parakeetEngine.release()
+        zipformerEngine.release()
         llmRefiner.release()
     }
 }

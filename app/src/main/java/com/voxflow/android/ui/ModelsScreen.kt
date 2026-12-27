@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.voxflow.android.data.UserSettings
-import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.models.DownloadState
 import com.voxflow.android.models.ModelCatalog
 import com.voxflow.android.ui.theme.VoxColors
@@ -72,7 +71,6 @@ fun ModelsScreen(
         String.format("%.1f GB", info.totalMem / (1024.0 * 1024.0 * 1024.0))
     }
     val primaryAbi = remember { Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown" }
-    var langFilter by remember { mutableStateOf<DictationLanguage?>(null) }
 
     Column(
         modifier = Modifier
@@ -115,35 +113,19 @@ fun ModelsScreen(
             }
         }
 
-        // Speech Recognition Section + Language Filter
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Speech Recognition",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = VoxColors.Cyan
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterPill("All", langFilter == null) { langFilter = null }
-                FilterPill("EN", langFilter == DictationLanguage.ENGLISH) { langFilter = DictationLanguage.ENGLISH }
-                FilterPill("BG", langFilter == DictationLanguage.BULGARIAN) { langFilter = DictationLanguage.BULGARIAN }
-            }
-        }
+        // Speech Recognition Section
+        Text(
+            text = "Speech Recognition",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = VoxColors.Cyan
+        )
 
-        val visibleAsr = remember(langFilter) {
-            if (langFilter == null) ModelCatalog.asrModels
-            else ModelCatalog.asrModels.filter { it.language == langFilter }
-        }
-
-        visibleAsr.forEach { model ->
+        ModelCatalog.asrModels.forEach { model ->
             ModelCard(
                 title = model.displayName,
                 subtitle = model.subtitle,
-                badge = model.language.nativeLabel,
+                badge = model.badge,
                 sizeLabel = model.approxSizeLabel,
                 recommended = model.recommended,
                 installed = installedIds.contains(model.id),

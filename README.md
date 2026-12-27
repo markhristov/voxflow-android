@@ -53,11 +53,10 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 ## Models (Downloaded In-App)
 Open the **Models** tab on first launch:
-- **Pass 1 (Streaming ASR — Sherpa-ONNX Zipformer, EN + BG):**
-  - *Zipformer Kroko EN (2025)* (55 MB, English — recommended)
-  - *Bulgarian Zipformer Streaming (INT8)* (68 MB, Bulgarian Cyrillic — 5.3% WER, [`preslaff/bulgarian-asr-zipformer-streaming`](https://huggingface.co/preslaff/bulgarian-asr-zipformer-streaming))
-  - *Zipformer EN 20M (Streaming)* (122 MB, English compact classic transducer)
-  - *Zipformer EN Full (Streaming)* (296 MB, English highest accuracy)
+- **Pass 1 (Streaming ASR — Sherpa-ONNX 2.0.4 / ORT 1.28.2):**
+  - *Parakeet TDT v3 (Auto 25 Langs)* (466 MB, **default recommended** — automatic English, Bulgarian & 23 other European languages in the same transcript with zero manual language button)
+  - *Zipformer Kroko EN (Ultra-Light)* (55 MB, English-only)
+  - *Bulgarian Zipformer (Ultra-Light)* (68 MB, Bulgarian-only, [`preslaff/bulgarian-asr-zipformer-streaming`](https://huggingface.co/preslaff/bulgarian-asr-zipformer-streaming))
 - **Pass 2 (Refinement LLM — Ungated Hugging Face `.litertlm`):**
   - *Qwen3 1.7B (INT4)* — 932 MB (recommended)
   - *Qwen3 0.6B (INT4)* — 328 MB (fastest)

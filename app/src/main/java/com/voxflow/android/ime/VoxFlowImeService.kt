@@ -39,7 +39,6 @@ class VoxFlowImeService : InputMethodService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var stateJob: Job? = null
 
-    private var btnLang: Button? = null
     private var btnMode: Button? = null
     private var tvStatus: TextView? = null
     private var btnRevert: Button? = null
@@ -59,7 +58,6 @@ class VoxFlowImeService : InputMethodService() {
     override fun onCreateInputView(): View {
         val view = layoutInflater.inflate(R.layout.ime_voice_keyboard, null)
 
-        btnLang = view.findViewById(R.id.btn_ime_lang)
         btnMode = view.findViewById(R.id.btn_ime_mode)
         tvStatus = view.findViewById(R.id.tv_ime_status)
         btnRevert = view.findViewById(R.id.btn_ime_revert)
@@ -69,10 +67,6 @@ class VoxFlowImeService : InputMethodService() {
         val btnSwitch: ImageButton = view.findViewById(R.id.btn_ime_switch)
         val btnBackspace: Button = view.findViewById(R.id.btn_ime_backspace)
         val btnEnter: Button = view.findViewById(R.id.btn_ime_enter)
-
-        btnLang?.setOnClickListener {
-            pipeline.toggleLanguage()
-        }
 
         btnMode?.setOnClickListener {
             val modes = RefinementMode.entries
@@ -131,7 +125,6 @@ class VoxFlowImeService : InputMethodService() {
         stateJob?.cancel()
         stateJob = serviceScope.launch {
             pipeline.state.collectLatest { st ->
-                btnLang?.text = st.activeLanguage.nativeLabel
                 btnMode?.text = st.activeMode.shortLabel
                 pbLevel?.progress = (st.amplitude * 100).toInt().coerceIn(0, 100)
 
