@@ -195,6 +195,12 @@ class VoicePipelineController(
         _state.update { it.copy(showingRaw = !it.showingRaw) }
     }
 
+    fun updateRefinedText(edited: String) {
+        _state.update { cur ->
+            if (cur.stage == PipelineStage.DONE) cur.copy(refinedText = edited) else cur
+        }
+    }
+
     fun clear() {
         activeRefinementJob?.cancel()
         audioCapture.stop()

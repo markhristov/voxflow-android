@@ -138,21 +138,24 @@ class VoxFlowImeService : InputMethodService() {
                 when (st.stage) {
                     PipelineStage.IDLE -> {
                         btnMic?.setBackgroundResource(R.drawable.bg_mic_idle)
+                        btnMic?.setImageResource(R.drawable.ic_vox_mic)
                         tvStatus?.text = if (pipeline.isActiveAsrReady()) {
-                            "Tap mic to stream on-device"
+                            "Tap mic to speak"
                         } else {
-                            "Open VoxFlow to download ASR model"
+                            "Open VoxFlow to download model"
                         }
                     }
 
                     PipelineStage.LOADING_ASR -> {
                         btnMic?.setBackgroundResource(R.drawable.bg_mic_idle)
-                        tvStatus?.text = "Loading streaming model..."
+                        btnMic?.setImageResource(R.drawable.ic_vox_mic)
+                        tvStatus?.text = "Warming up..."
                     }
 
                     PipelineStage.LISTENING -> {
                         btnMic?.setBackgroundResource(R.drawable.bg_mic_active)
-                        tvStatus?.text = "Listening... tap to refine"
+                        btnMic?.setImageResource(R.drawable.ic_vox_stop)
+                        tvStatus?.text = "Listening... tap to polish"
                         val combined = st.liveCombinedText
                         if (combined.isNotEmpty()) {
                             currentInputConnection?.setComposingText(combined, 1)
@@ -161,17 +164,20 @@ class VoxFlowImeService : InputMethodService() {
 
                     PipelineStage.REFINING -> {
                         btnMic?.setBackgroundResource(R.drawable.bg_mic_idle)
-                        tvStatus?.text = "Refining on-device..."
+                        btnMic?.setImageResource(R.drawable.ic_vox_mic)
+                        tvStatus?.text = "Polishing..."
                     }
 
                     PipelineStage.DONE -> {
                         btnMic?.setBackgroundResource(R.drawable.bg_mic_idle)
+                        btnMic?.setImageResource(R.drawable.ic_vox_mic)
                         val ms = st.metrics.refinementTotalMs ?: 0L
-                        tvStatus?.text = "Refined in ${ms}ms"
+                        tvStatus?.text = "Polished in ${ms}ms"
                     }
 
                     PipelineStage.ERROR -> {
                         btnMic?.setBackgroundResource(R.drawable.bg_mic_idle)
+                        btnMic?.setImageResource(R.drawable.ic_vox_mic)
                         tvStatus?.text = st.errorMessage ?: "Error"
                     }
                 }

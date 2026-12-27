@@ -237,38 +237,43 @@ class FloatingVoiceOverlayService : Service() {
                 when (st.stage) {
                     PipelineStage.IDLE -> {
                         btnBubble.setBackgroundResource(R.drawable.bg_mic_idle)
+                        btnBubble.setImageResource(R.drawable.ic_vox_mic)
                         tvStatus.text = "VoxFlow • Ready"
-                        btnRecord.text = "Mic"
+                        btnRecord.text = "Speak"
                         btnRaw.visibility = View.GONE
-                        tvTranscript.text = "Tap Mic to dictate on-device..."
+                        tvTranscript.text = "Tap Speak to dictate..."
                     }
                     PipelineStage.LOADING_ASR -> {
-                        tvStatus.text = "Loading ASR..."
+                        tvStatus.text = "Warming up..."
                     }
                     PipelineStage.LISTENING -> {
                         btnBubble.setBackgroundResource(R.drawable.bg_mic_active)
+                        btnBubble.setImageResource(R.drawable.ic_vox_stop)
                         tvStatus.text = "Listening..."
-                        btnRecord.text = "Stop & Refine"
+                        btnRecord.text = "Stop & Polish"
                         btnRaw.visibility = View.GONE
                         tvTranscript.text = st.liveCombinedText.ifBlank { "Speak now..." }
                     }
                     PipelineStage.REFINING -> {
                         btnBubble.setBackgroundResource(R.drawable.bg_mic_idle)
-                        tvStatus.text = "Refining..."
-                        btnRecord.text = "Refining"
+                        btnBubble.setImageResource(R.drawable.ic_vox_mic)
+                        tvStatus.text = "Polishing..."
+                        btnRecord.text = "Polishing"
                         tvTranscript.text = st.streamingRefinedPreview.ifBlank { st.rawFinalText }
                     }
                     PipelineStage.DONE -> {
                         btnBubble.setBackgroundResource(R.drawable.bg_mic_idle)
+                        btnBubble.setImageResource(R.drawable.ic_vox_mic)
                         tvStatus.text = "Done • ${st.metrics.refinementTotalMs ?: 0}ms"
-                        btnRecord.text = "Mic"
+                        btnRecord.text = "Speak"
                         tvTranscript.text = if (showingRaw) st.rawFinalText else st.refinedText
                         btnRaw.visibility = if (st.rawFinalText.isNotBlank() && st.rawFinalText != st.refinedText) View.VISIBLE else View.GONE
                     }
                     PipelineStage.ERROR -> {
                         btnBubble.setBackgroundResource(R.drawable.bg_mic_idle)
+                        btnBubble.setImageResource(R.drawable.ic_vox_mic)
                         tvStatus.text = "Error"
-                        btnRecord.text = "Mic"
+                        btnRecord.text = "Speak"
                         tvTranscript.text = st.errorMessage ?: "Unknown error"
                     }
                 }

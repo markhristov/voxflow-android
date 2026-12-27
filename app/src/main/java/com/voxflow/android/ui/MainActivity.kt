@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
                             0 -> DictateScreen(
                                 state = state,
                                 settings = settings,
+                                history = history,
                                 asrReady = installedIds.contains(settings.activeAsrModelId),
                                 asrName = ModelCatalog.findAsr(settings.activeAsrModelId).displayName,
                                 llmStatusLabel = llmStatusLabel,
@@ -166,6 +167,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onLanguageSelected = { lang -> pipeline.setLanguage(lang) },
+                                onUpdateRefinedText = { edited -> pipeline.updateRefinedText(edited) },
+                                onDeleteRecord = { id -> scope.launch { historyRepo.deleteRecord(id) } },
                                 onRunSampleDemo = { pipeline.runSampleDemo() },
                                 onClear = { pipeline.clear() },
                                 onNavigateToModels = { selectedTab = 1 }
@@ -211,7 +214,6 @@ class MainActivity : ComponentActivity() {
 
                             2 -> SettingsScreen(
                                 settings = settings,
-                                history = history,
                                 onBackendSelected = { backend ->
                                     scope.launch {
                                         settingsRepo.setLlmBackend(backend)
@@ -226,9 +228,6 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onUpdateGlossary = { terms ->
                                     scope.launch { settingsRepo.setGlossary(terms) }
-                                },
-                                onDeleteRecord = { id ->
-                                    scope.launch { historyRepo.deleteRecord(id) }
                                 },
                                 onStartOverlayRequested = {
                                     val permsNeeded = buildList {

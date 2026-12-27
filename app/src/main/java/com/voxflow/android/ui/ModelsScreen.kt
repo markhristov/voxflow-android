@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Memory
@@ -33,7 +34,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.voxflow.android.data.UserSettings
+import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.models.DownloadState
 import com.voxflow.android.models.ModelCatalog
 import com.voxflow.android.ui.theme.VoxColors
@@ -67,24 +72,24 @@ fun ModelsScreen(
         String.format("%.1f GB", info.totalMem / (1024.0 * 1024.0 * 1024.0))
     }
     val primaryAbi = remember { Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown" }
+    var langFilter by remember { mutableStateOf<DictationLanguage?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "On-Device Models",
+            text = "Models",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
             color = VoxColors.TextPrimary
         )
 
-        // Device Hardware Profile
+        // Device Hardware Summary Card
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = VoxColors.Surface,
             border = BorderStroke(1.dp, VoxColors.Outline),
             modifier = Modifier.fillMaxWidth()
@@ -94,16 +99,15 @@ fun ModelsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.Memory, contentDescription = null, tint = VoxColors.Cyan, modifier = Modifier.size(28.dp))
+                Icon(Icons.Default.Memory, contentDescription = null, tint = VoxColors.Cyan, modifier = Modifier.size(26.dp))
                 Column {
                     Text(
                         text = "${Build.MANUFACTURER} ${Build.MODEL}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge,
                         color = VoxColors.TextPrimary
                     )
                     Text(
-                        text = "RAM: $deviceRamGb  •  ABI: $primaryAbi  •  Backend: ${settings.llmBackend.label}",
+                        text = "$deviceRamGb RAM  •  $primaryAbi  •  ${settings.llmBackend.label}",
                         style = MaterialTheme.typography.bodySmall,
                         color = VoxColors.TextSecondary
                     )
@@ -111,18 +115,35 @@ fun ModelsScreen(
             }
         }
 
-        // Section 1: Pass 1 Streaming ASR
-        Text(
-            text = "Pass 1 • Streaming Speech-to-Text (Sherpa-ONNX)",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = VoxColors.Cyan
-        )
+        // Speech Recognition Section + Language Filter
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Speech Recognition",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = VoxColors.Cyan
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterPill("All", langFilter == null) { langFilter = null }
+                FilterPill("EN", langFilter == DictationLanguage.ENGLISH) { langFilter = DictationLanguage.ENGLISH }
+                FilterPill("BG", langFilter == DictationLanguage.BULGARIAN) { langFilter = DictationLanguage.BULGARIAN }
+            }
+        }
 
-        ModelCatalog.asrModels.forEach { model ->
+        val visibleAsr = remember(langFilter) {
+            if (langFilter == null) ModelCatalog.asrModels
+            else ModelCatalog.asrModels.filter { it.language == langFilter }
+        }
+
+        visibleAsr.forEach { model ->
             ModelCard(
                 title = model.displayName,
                 subtitle = model.subtitle,
+                badge = model.language.nativeLabel,
                 sizeLabel = model.approxSizeLabel,
                 recommended = model.recommended,
                 installed = installedIds.contains(model.id),
@@ -138,14 +159,14 @@ fun ModelsScreen(
 
         Spacer(Modifier.height(4.dp))
 
-        // Section 2: Pass 2 On-Device LLM Refinement
+        // AI Polish LLM Section
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Pass 2 • Refinement LLM (LiteRT-LM)",
+                text = "AI Polish (Optional LLM)",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = VoxColors.Violet
@@ -153,7 +174,7 @@ fun ModelsScreen(
             TextButton(onClick = onImportLocalLlm) {
                 Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp), tint = VoxColors.Violet)
                 Spacer(Modifier.size(4.dp))
-                Text("Import File", color = VoxColors.Violet, style = MaterialTheme.typography.labelMedium)
+                Text("Import", color = VoxColors.Violet, style = MaterialTheme.typography.labelMedium)
             }
         }
 
@@ -179,16 +200,11 @@ fun ModelsScreen(
             }
         }
 
-        Text(
-            text = "Without an LLM downloaded, VoxFlow still works instantaneously using the built-in Heuristic Refiner fallback.",
-            style = MaterialTheme.typography.bodySmall,
-            color = VoxColors.TextSecondary
-        )
-
         ModelCatalog.llmModels.forEach { model ->
             ModelCard(
                 title = model.displayName,
                 subtitle = model.subtitle,
+                badge = "EN+BG",
                 sizeLabel = model.approxSizeLabel,
                 recommended = model.recommended,
                 installed = installedIds.contains(model.id),
@@ -207,9 +223,28 @@ fun ModelsScreen(
 }
 
 @Composable
+private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (selected) VoxColors.Cyan.copy(alpha = 0.18f) else VoxColors.Surface,
+        border = BorderStroke(1.dp, if (selected) VoxColors.Cyan.copy(alpha = 0.6f) else VoxColors.Outline),
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) VoxColors.Cyan else VoxColors.TextMuted,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
 private fun ModelCard(
     title: String,
     subtitle: String,
+    badge: String,
     sizeLabel: String,
     recommended: Boolean,
     installed: Boolean,
@@ -222,11 +257,11 @@ private fun ModelCard(
     onCancel: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = VoxColors.Surface,
         border = BorderStroke(
             width = if (active && installed) 1.5.dp else 1.dp,
-            color = if (active && installed) accentColor.copy(alpha = 0.7f) else VoxColors.Outline
+            color = if (active && installed) accentColor.copy(alpha = 0.65f) else VoxColors.Outline
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -239,30 +274,29 @@ private fun ModelCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = VoxColors.SurfaceHighlight
+                        ) {
+                            Text(
+                                text = badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accentColor,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = VoxColors.TextPrimary
                         )
-                        if (recommended) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = accentColor.copy(alpha = 0.16f)
-                            ) {
-                                Text(
-                                    text = "Recommended",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = accentColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
                     }
                     Text(
                         text = subtitle,
@@ -273,7 +307,7 @@ private fun ModelCard(
                 Text(
                     text = sizeLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = VoxColors.TextSecondary,
+                    color = VoxColors.TextMuted,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -319,24 +353,28 @@ private fun ModelCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = VoxColors.Emerald, modifier = Modifier.size(18.dp))
-                                Text("Active", color = VoxColors.Emerald, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                Text("Active", color = VoxColors.Emerald, style = MaterialTheme.typography.labelLarge)
                             }
                         } else {
-                            OutlinedButton(onClick = onSelect) {
+                            OutlinedButton(
+                                onClick = onSelect,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
                                 Text("Use Model", color = accentColor)
                             }
                         }
                         IconButton(onClick = onDelete) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = VoxColors.TextSecondary)
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = VoxColors.TextMuted)
                         }
                     } else {
                         Button(
                             onClick = onDownload,
-                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color(0xFF06101C))
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color(0xFF04101A))
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.size(6.dp))
-                            Text("Download", fontWeight = FontWeight.SemiBold)
+                            Text(if (recommended) "Download • Recommended" else "Download", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

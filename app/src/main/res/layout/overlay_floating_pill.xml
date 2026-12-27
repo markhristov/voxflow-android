@@ -10,9 +10,10 @@
         android:layout_height="56dp"
         android:background="@drawable/bg_mic_idle"
         android:contentDescription="VoxFlow Bubble"
-        android:elevation="8dp"
-        android:src="@android:drawable/ic_btn_speak_now"
-        android:tint="#04101A" />
+        android:elevation="10dp"
+        android:padding="15dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_vox_mic" />
 
     <!-- Expanded compact dictation card -->
     <LinearLayout

@@ -1,13 +1,10 @@
 package com.voxflow.android.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,8 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material3.Button
@@ -60,7 +55,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.voxflow.android.data.UserSettings
-import com.voxflow.android.domain.DictationRecord
 import com.voxflow.android.domain.LlmBackendPreference
 import com.voxflow.android.overlay.FloatingVoiceOverlayService
 import com.voxflow.android.ui.theme.VoxColors
@@ -69,12 +63,10 @@ import com.voxflow.android.ui.theme.VoxColors
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
-    history: List<DictationRecord>,
     onBackendSelected: (LlmBackendPreference) -> Unit,
     onAutoRefineChanged: (Boolean) -> Unit,
     onShowHudChanged: (Boolean) -> Unit,
     onUpdateGlossary: (List<String>) -> Unit,
-    onDeleteRecord: (String) -> Unit,
     onStartOverlayRequested: () -> Unit,
     onStopOverlayRequested: () -> Unit
 ) {
@@ -102,33 +94,39 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "System & Settings",
+            text = "Settings",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
             color = VoxColors.TextPrimary
+        )
+
+        Text(
+            text = "System-Wide Dictation",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = VoxColors.Cyan
         )
 
         // System-Wide Voice Keyboard (IME) Card
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = VoxColors.Surface,
             border = BorderStroke(1.dp, if (isImeEnabled) VoxColors.Emerald.copy(alpha = 0.5f) else VoxColors.Outline),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Icon(Icons.Default.Keyboard, contentDescription = null, tint = VoxColors.Cyan)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("System-Wide Voice Keyboard", fontWeight = FontWeight.Bold, color = VoxColors.TextPrimary)
+                        Text("Voice Keyboard", fontWeight = FontWeight.Bold, color = VoxColors.TextPrimary)
                         Text(
-                            text = if (isImeEnabled) "Enabled • Stream live into WhatsApp, Gmail, any app" else "Enable VoxFlow Voice Keyboard in Android settings",
+                            text = if (isImeEnabled) "Enabled • Dictate live in WhatsApp, Gmail & any app" else "Enable VoxFlow in Android keyboard settings",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isImeEnabled) VoxColors.Emerald else VoxColors.TextSecondary
                         )
@@ -137,6 +135,7 @@ fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = VoxColors.Cyan, contentColor = Color(0xFF04101A))
                     ) {
                         Text(if (isImeEnabled) "Keyboard Settings" else "Enable Keyboard", fontWeight = FontWeight.SemiBold)
@@ -146,7 +145,8 @@ fun SettingsScreen(
                             onClick = {
                                 val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                                 imm.showInputMethodPicker()
-                            }
+                            },
+                            shape = RoundedCornerShape(12.dp)
                         ) {
                             Text("Switch", color = VoxColors.Cyan)
                         }
@@ -157,21 +157,21 @@ fun SettingsScreen(
 
         // Floating Overlay Bubble Card
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = VoxColors.Surface,
             border = BorderStroke(1.dp, if (overlayRunning) VoxColors.Violet.copy(alpha = 0.6f) else VoxColors.Outline),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Icon(Icons.Default.Layers, contentDescription = null, tint = VoxColors.Violet)
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Floating Overlay Bubble", fontWeight = FontWeight.Bold, color = VoxColors.TextPrimary)
                         Text(
-                            text = if (canDrawOverlays) "Draggable dictation pill over any app & keyboard" else "Requires 'Display over other apps' permission",
+                            text = if (canDrawOverlays) "Draggable mic pill that floats over any keyboard" else "Requires 'Display over other apps' permission",
                             style = MaterialTheme.typography.bodySmall,
                             color = VoxColors.TextSecondary
                         )
@@ -186,6 +186,7 @@ fun SettingsScreen(
                             )
                             context.startActivity(intent)
                         },
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = VoxColors.Violet, contentColor = Color(0xFF120B24))
                     ) {
                         Text("Grant Overlay Permission", fontWeight = FontWeight.SemiBold)
@@ -197,7 +198,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (overlayRunning) "Bubble is active" else "Bubble is stopped",
+                            text = if (overlayRunning) "Bubble is active" else "Bubble is off",
                             color = if (overlayRunning) VoxColors.Violet else VoxColors.TextSecondary,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -218,18 +219,23 @@ fun SettingsScreen(
             }
         }
 
-        // Engine Settings Card
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "AI Engine",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = VoxColors.Violet
+        )
+
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = VoxColors.Surface,
             border = BorderStroke(1.dp, VoxColors.Outline),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Inference & Pipeline", fontWeight = FontWeight.Bold, color = VoxColors.TextPrimary)
-
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("LLM Hardware Backend", style = MaterialTheme.typography.bodySmall, color = VoxColors.TextSecondary)
+                    Text("LLM Accelerator", style = MaterialTheme.typography.bodySmall, color = VoxColors.TextSecondary)
                     val backends = LlmBackendPreference.entries
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         backends.forEachIndexed { idx, backend ->
@@ -249,8 +255,8 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-refine on Stop", color = VoxColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                        Text("Run Pass 2 cleanup automatically after speaking", color = VoxColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("Auto-polish on Stop", color = VoxColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                        Text("Clean fillers & fix self-corrections automatically", color = VoxColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = settings.autoRefineOnStop, onCheckedChange = onAutoRefineChanged)
                 }
@@ -261,25 +267,31 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Show Latency HUD", color = VoxColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                        Text("Display TTFW, duration & refinement timings", color = VoxColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("Show Timing Metrics", color = VoxColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                        Text("Display live word & polish latency below transcript", color = VoxColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = settings.showLatencyHud, onCheckedChange = onShowHudChanged)
                 }
             }
         }
 
-        // Custom Glossary Card
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "Custom Vocabulary",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = VoxColors.TextSecondary
+        )
+
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = VoxColors.Surface,
             border = BorderStroke(1.dp, VoxColors.Outline),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Custom Glossary / Keyterms", fontWeight = FontWeight.Bold, color = VoxColors.TextPrimary)
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Injected into Moonshine ASR keyterms & LiteRT-LM refinement prompt.",
+                    text = "Names, brands, or technical terms preserved during AI polish.",
                     style = MaterialTheme.typography.bodySmall,
                     color = VoxColors.TextSecondary
                 )
@@ -293,6 +305,7 @@ fun SettingsScreen(
                         onValueChange = { newTerm = it },
                         placeholder = { Text("Add term (e.g. FastAPI)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
@@ -320,61 +333,6 @@ fun SettingsScreen(
                                 Icon(Icons.Default.Close, contentDescription = "Remove", modifier = Modifier.size(14.dp))
                             }
                         )
-                    }
-                }
-            }
-        }
-
-        // Recent Dictations
-        if (history.isNotEmpty()) {
-            Text(
-                text = "Recent Dictations (${history.size})",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = VoxColors.TextSecondary
-            )
-            history.take(10).forEach { record ->
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = VoxColors.Surface,
-                    border = BorderStroke(1.dp, VoxColors.Outline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = record.refinedText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = VoxColors.TextPrimary
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${record.mode.label} • ${record.metrics.refinementTotalMs ?: 0}ms refine",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = VoxColors.TextSecondary
-                            )
-                            Row {
-                                IconButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("VoxFlow", record.refinedText))
-                                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-                                    },
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(16.dp), tint = VoxColors.TextSecondary)
-                                }
-                                IconButton(
-                                    onClick = { onDeleteRecord(record.id) },
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(16.dp), tint = VoxColors.TextSecondary)
-                                }
-                            }
-                        }
                     }
                 }
             }

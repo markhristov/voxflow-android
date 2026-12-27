@@ -2,17 +2,20 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#0B0F17"
+    android:background="#090C12"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="14dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="16dp">
 
-    <!-- Top toolbar: Mode chip, Live status, Revert Raw -->
+    <!-- Top toolbar: EN/BG, Style pill, Status, Revert Raw -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="8dp">
+        android:paddingBottom="10dp">
 
         <Button
             android:id="@+id/btn_ime_lang"
@@ -21,11 +24,11 @@
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_vox_panel"
             android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
             android:text="EN"
             android:textAllCaps="false"
-            android:textColor="#34D399"
+            android:textColor="#10B981"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -50,7 +53,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Tap mic to stream on-device"
+            android:text="Tap mic to speak"
             android:textColor="#94A3B8"
             android:textSize="12sp" />
 
@@ -60,8 +63,8 @@
             android:layout_height="34dp"
             android:background="@drawable/bg_vox_panel"
             android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
             android:text="Raw"
             android:textAllCaps="false"
             android:textColor="#A78BFA"
@@ -74,13 +77,13 @@
         android:id="@+id/pb_ime_level"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:layout_marginBottom="10dp"
+        android:layout_height="3dp"
+        android:layout_marginBottom="12dp"
         android:max="100"
         android:progress="0"
         android:progressTint="#38BDF8" />
 
-    <!-- Main controls row -->
+    <!-- Main thumb-zone controls row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="84dp"
@@ -89,12 +92,13 @@
 
         <ImageButton
             android:id="@+id/btn_ime_switch"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_vox_panel"
             android:contentDescription="Switch Keyboard"
-            android:src="@android:drawable/ic_menu_rotate"
-            android:tint="#F1F5F9" />
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_vox_globe" />
 
         <Space
             android:layout_width="0dp"
@@ -103,12 +107,14 @@
 
         <ImageButton
             android:id="@+id/btn_ime_mic"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
             android:background="@drawable/bg_mic_idle"
             android:contentDescription="Dictate"
-            android:src="@android:drawable/ic_btn_speak_now"
-            android:tint="#04101A" />
+            android:elevation="6dp"
+            android:padding="19dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_vox_mic" />
 
         <Space
             android:layout_width="0dp"
@@ -123,17 +129,17 @@
             <Button
                 android:id="@+id/btn_ime_backspace"
                 android:layout_width="46dp"
-                android:layout_height="50dp"
+                android:layout_height="48dp"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_vox_panel"
                 android:text="⌫"
-                android:textColor="#F1F5F9"
-                android:textSize="18sp" />
+                android:textColor="#F8FAFC"
+                android:textSize="17sp" />
 
             <Button
                 android:id="@+id/btn_ime_enter"
                 android:layout_width="46dp"
-                android:layout_height="50dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_vox_panel"
                 android:text="↵"
                 android:textColor="#38BDF8"
