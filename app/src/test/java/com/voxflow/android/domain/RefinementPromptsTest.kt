@@ -32,4 +32,15 @@ class RefinementPromptsTest {
         assertFalse(cleaned.contains("<think>"))
         assertEquals("Let's meet Thursday at 3 pm.", cleaned)
     }
+
+    @Test
+    fun bulgarianPromptInstructsCyrillicPreservation() {
+        val sys = RefinementPrompts.buildSystemInstruction(
+            mode = RefinementMode.CLEAN,
+            glossary = listOf("VoxFlow"),
+            language = DictationLanguage.BULGARIAN
+        )
+        assertTrue(sys.contains("Bulgarian"))
+        assertTrue(sys.contains("NEVER translate to English"))
+    }
 }

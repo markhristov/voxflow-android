@@ -67,6 +67,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voxflow.android.data.UserSettings
+import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.domain.DiffOp
 import com.voxflow.android.domain.PipelineStage
 import com.voxflow.android.domain.RefinementMode
@@ -85,6 +86,7 @@ fun DictateScreen(
     onRequestMicAndStart: () -> Unit,
     onStop: () -> Unit,
     onModeSelected: (RefinementMode) -> Unit,
+    onLanguageSelected: (DictationLanguage) -> Unit,
     onRunSampleDemo: () -> Unit,
     onClear: () -> Unit,
     onNavigateToModels: () -> Unit
@@ -119,19 +121,47 @@ fun DictateScreen(
                     color = VoxColors.TextSecondary
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (asrReady) VoxColors.Emerald.copy(alpha = 0.14f) else VoxColors.Amber.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, if (asrReady) VoxColors.Emerald.copy(alpha = 0.45f) else VoxColors.Amber.copy(alpha = 0.5f)),
-                modifier = Modifier.clickable { onNavigateToModels() }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (asrReady) "Offline Ready" else "Get Models →",
-                    color = if (asrReady) VoxColors.Emerald else VoxColors.Amber,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                // EN / BG Language Toggle Pill
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = VoxColors.SurfaceElevated,
+                    border = BorderStroke(1.dp, VoxColors.Cyan.copy(alpha = 0.55f)),
+                    modifier = Modifier.clickable {
+                        val next = if (settings.activeLanguage == DictationLanguage.ENGLISH) {
+                            DictationLanguage.BULGARIAN
+                        } else {
+                            DictationLanguage.ENGLISH
+                        }
+                        onLanguageSelected(next)
+                    }
+                ) {
+                    Text(
+                        text = settings.activeLanguage.nativeLabel,
+                        color = VoxColors.Cyan,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (asrReady) VoxColors.Emerald.copy(alpha = 0.14f) else VoxColors.Amber.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, if (asrReady) VoxColors.Emerald.copy(alpha = 0.45f) else VoxColors.Amber.copy(alpha = 0.5f)),
+                    modifier = Modifier.clickable { onNavigateToModels() }
+                ) {
+                    Text(
+                        text = if (asrReady) "Offline Ready" else "Get Models →",
+                        color = if (asrReady) VoxColors.Emerald else VoxColors.Amber,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
 

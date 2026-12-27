@@ -2,4 +2,5 @@
     <string name="app_name">VoxFlow</string>
     <string name="ime_name">VoxFlow Voice Keyboard</string>
     <string name="ime_subtype_label">English (On-Device Voice)</string>
+    <string name="ime_subtype_label_bg">Български (On-Device Voice)</string>
 </resources>

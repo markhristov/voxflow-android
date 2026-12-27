@@ -10,6 +10,7 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.LogSeverity
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
+import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.domain.LlmBackendPreference
 import com.voxflow.android.domain.RefinementMode
 import com.voxflow.android.domain.RefinementPrompts
@@ -108,13 +109,14 @@ class LiteRtLmRefiner(
         rawTranscript: String,
         mode: RefinementMode,
         glossary: List<String>,
+        language: DictationLanguage,
         onToken: (String) -> Unit
     ): String = mutex.withLock {
         withContext(Dispatchers.IO) {
             val activeEngine = engine
                 ?: throw IllegalStateException("LiteRT-LM engine is not initialized.")
 
-            val systemPrompt = RefinementPrompts.buildSystemInstruction(mode, glossary)
+            val systemPrompt = RefinementPrompts.buildSystemInstruction(mode, glossary, language)
             val userPrompt = RefinementPrompts.buildUserPrompt(rawTranscript)
 
             val conversationConfig = ConversationConfig(

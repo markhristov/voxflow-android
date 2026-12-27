@@ -101,33 +101,69 @@ class ModelDownloadManager(private val context: Context) {
             val targetDir = getAsrDirectory(info)
             try {
                 asrRootDir.mkdirs()
-                downloadFileWithProgress(
-                    url = info.downloadUrl,
-                    destFile = archiveFile,
-                    fallbackSize = info.approxSizeBytes
-                ) { fraction, mbDone, mbTotal ->
+                if (info.directFiles.isNotEmpty()) {
+                    if (targetDir.exists()) targetDir.deleteRecursively()
+                    targetDir.mkdirs()
+
+                    val totalApprox = info.directFiles.sumOf { it.approxSizeBytes }.coerceAtLeast(1L)
+                    var completedBytes = 0L
+
+                    info.directFiles.forEachIndexed { index, fileSpec ->
+                        val partFile = File(targetDir, "${fileSpec.fileName}.part")
+                        val destFile = File(targetDir, fileSpec.fileName)
+                        downloadFileWithProgress(
+                            url = fileSpec.url,
+                            destFile = partFile,
+                            fallbackSize = fileSpec.approxSizeBytes
+                        ) { fraction, mbDone, mbTotal ->
+                            val currentFileBytes = (fraction * fileSpec.approxSizeBytes).toLong()
+                            val overall = ((completedBytes + currentFileBytes).toFloat() / totalApprox.toFloat())
+                                .coerceIn(0f, 0.99f)
+                            setDownloadState(
+                                info.id,
+                                DownloadState(
+                                    isDownloading = true,
+                                    progress = overall,
+                                    statusLabel = "File ${index + 1}/${info.directFiles.size} ($mbDone/$mbTotal MB)"
+                                )
+                            )
+                        }
+                        if (!partFile.renameTo(destFile)) {
+                            throw IOException("Failed to finalize ${fileSpec.fileName}")
+                        }
+                        completedBytes += destFile.length()
+                    }
+                } else {
+                    val url = info.archiveUrl
+                        ?: throw IOException("No download URL configured for ${info.id}")
+                    downloadFileWithProgress(
+                        url = url,
+                        destFile = archiveFile,
+                        fallbackSize = info.approxSizeBytes
+                    ) { fraction, mbDone, mbTotal ->
+                        setDownloadState(
+                            info.id,
+                            DownloadState(
+                                isDownloading = true,
+                                progress = (fraction * 0.85f).coerceIn(0f, 0.85f),
+                                statusLabel = "Downloading $mbDone / $mbTotal MB"
+                            )
+                        )
+                    }
+
                     setDownloadState(
                         info.id,
-                        DownloadState(
-                            isDownloading = true,
-                            progress = (fraction * 0.85f).coerceIn(0f, 0.85f),
-                            statusLabel = "Downloading $mbDone / $mbTotal MB"
-                        )
+                        DownloadState(isDownloading = true, progress = 0.88f, statusLabel = "Extracting archive...")
                     )
+
+                    if (targetDir.exists()) targetDir.deleteRecursively()
+                    targetDir.mkdirs()
+                    extractTarBz2(archiveFile, targetDir)
+                    archiveFile.delete()
                 }
 
-                setDownloadState(
-                    info.id,
-                    DownloadState(isDownloading = true, progress = 0.88f, statusLabel = "Extracting archive...")
-                )
-
-                if (targetDir.exists()) targetDir.deleteRecursively()
-                targetDir.mkdirs()
-                extractTarBz2(archiveFile, targetDir)
-                archiveFile.delete()
-
                 if (!isAsrInstalled(info)) {
-                    throw IOException("Extracted archive is missing encoder/decoder/joiner/tokens files.")
+                    throw IOException("Downloaded model is missing encoder/decoder/joiner/tokens files.")
                 }
 
                 refreshInstalled()

@@ -10,8 +10,21 @@ object RefinementPrompts {
 
     fun buildSystemInstruction(
         mode: RefinementMode,
-        glossary: List<String> = emptyList()
+        glossary: List<String> = emptyList(),
+        language: DictationLanguage = DictationLanguage.ENGLISH
     ): String {
+        val languageDirective = when (language) {
+            DictationLanguage.ENGLISH ->
+                "Language: English. Keep the output strictly in English."
+            DictationLanguage.BULGARIAN -> """
+                Language: Bulgarian (Български, Cyrillic script).
+                - Keep the output STRICTLY in Bulgarian Cyrillic. NEVER translate to English.
+                - Remove Bulgarian fillers (ъъ, мм, ами, значи, в смисъл, такова, нали).
+                - Resolve Bulgarian spoken self-corrections (e.g. "вторник, всъщност не, четвъртък" -> "четвъртък").
+                - Fix Bulgarian punctuation, capitalization, and natural Cyrillic grammar.
+            """.trimIndent()
+        }
+
         val modeDirective = when (mode) {
             RefinementMode.CLEAN -> """
                 Style: CLEAN
@@ -58,6 +71,8 @@ object RefinementPrompts {
             2. Do NOT add greetings, explanations, commentary, markdown fences, or quotes around the output.
             3. Output ONLY the refined text.
             4. Never invent facts not present in the transcript.
+
+            $languageDirective
 
             $modeDirective$glossarySection
         """.trimIndent()

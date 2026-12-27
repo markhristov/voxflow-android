@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.domain.LlmBackendPreference
 import com.voxflow.android.domain.RefinementMode
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,7 @@ private val Context.voxFlowDataStore: DataStore<Preferences> by preferencesDataS
 
 data class UserSettings(
     val activeAsrModelId: String = "sherpa-zipformer-kroko-en",
+    val activeLanguage: DictationLanguage = DictationLanguage.ENGLISH,
     val activeLlmModelId: String = "qwen3-1.7b-litertlm",
     val importedLlmPath: String? = null,
     val refinementMode: RefinementMode = RefinementMode.CLEAN,
@@ -42,6 +44,7 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val ACTIVE_ASR_MODEL = stringPreferencesKey("active_asr_model")
+        val ACTIVE_LANGUAGE = stringPreferencesKey("active_language")
         val ACTIVE_LLM_MODEL = stringPreferencesKey("active_llm_model")
         val IMPORTED_LLM_PATH = stringPreferencesKey("imported_llm_path")
         val REFINEMENT_MODE = stringPreferencesKey("refinement_mode")
@@ -61,8 +64,13 @@ class SettingsRepository(private val context: Context) {
         val glossary = prefs[Keys.GLOSSARY]?.toList()?.sorted()
             ?: UserSettings.DEFAULT_GLOSSARY
 
+        val language = prefs[Keys.ACTIVE_LANGUAGE]
+            ?.let { runCatching { DictationLanguage.valueOf(it) }.getOrNull() }
+            ?: DictationLanguage.ENGLISH
+
         UserSettings(
             activeAsrModelId = prefs[Keys.ACTIVE_ASR_MODEL] ?: "sherpa-zipformer-kroko-en",
+            activeLanguage = language,
             activeLlmModelId = prefs[Keys.ACTIVE_LLM_MODEL] ?: "qwen3-1.7b-litertlm",
             importedLlmPath = prefs[Keys.IMPORTED_LLM_PATH],
             refinementMode = mode,
@@ -75,6 +83,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setActiveAsrModel(id: String) {
         context.voxFlowDataStore.edit { it[Keys.ACTIVE_ASR_MODEL] = id }
+    }
+
+    suspend fun setActiveLanguage(language: DictationLanguage, asrModelId: String) {
+        context.voxFlowDataStore.edit {
+            it[Keys.ACTIVE_LANGUAGE] = language.name
+            it[Keys.ACTIVE_ASR_MODEL] = asrModelId
+        }
     }
 
     suspend fun setActiveLlmModel(id: String) {

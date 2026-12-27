@@ -8,6 +8,7 @@ import com.voxflow.android.audio.AudioCaptureManager
 import com.voxflow.android.data.HistoryRepository
 import com.voxflow.android.data.SettingsRepository
 import com.voxflow.android.data.UserSettings
+import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.domain.DictationRecord
 import com.voxflow.android.domain.LatencyMetrics
 import com.voxflow.android.domain.PipelineStage
@@ -51,6 +52,9 @@ class VoicePipelineController(
         const val SAMPLE_RAW_DEMO =
             "Um, hey Sarah, so basically I wanted to check if we can meet Tuesday, actually no, Thursday at 3 pm? " +
                 "Oh and uh please make sure the fast API endpoint and the jetpack compose UI are ready for the demo, you know."
+        const val SAMPLE_RAW_DEMO_BG =
+            "Ъъ, здравей Мария, значи исках да питам дали можем да се видим във вторник, всъщност не, в четвъртък в 3 часа, нали? " +
+                "Ами и провери дали FastAPI сървърът е готов за демото."
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -84,7 +88,12 @@ class VoicePipelineController(
             settingsRepository.settingsFlow.collect { updated ->
                 val prev = _settings.value
                 _settings.value = updated
-                _state.update { it.copy(activeMode = updated.refinementMode) }
+                _state.update {
+                    it.copy(
+                        activeMode = updated.refinementMode,
+                        activeLanguage = updated.activeLanguage
+                    )
+                }
                 if (asrEngine.isLoaded && prev.customGlossary != updated.customGlossary) {
                     asrEngine.setKeyterms(updated.customGlossary)
                 }
@@ -156,6 +165,30 @@ class VoicePipelineController(
             settingsRepository.setRefinementMode(mode)
         }
         _state.update { it.copy(activeMode = mode) }
+    }
+
+    fun setLanguage(language: DictationLanguage) {
+        val currentAsr = ModelCatalog.findAsr(_settings.value.activeAsrModelId)
+        val targetAsr = if (currentAsr.language == language) {
+            currentAsr
+        } else {
+            ModelCatalog.asrModels.firstOrNull {
+                it.language == language && downloadManager.isAsrInstalled(it)
+            } ?: ModelCatalog.defaultAsrForLanguage(language)
+        }
+        scope.launch {
+            settingsRepository.setActiveLanguage(language, targetAsr.id)
+        }
+        _state.update { it.copy(activeLanguage = language) }
+    }
+
+    fun toggleLanguage() {
+        val next = if (_settings.value.activeLanguage == DictationLanguage.ENGLISH) {
+            DictationLanguage.BULGARIAN
+        } else {
+            DictationLanguage.ENGLISH
+        }
+        setLanguage(next)
     }
 
     fun toggleShowRaw() {
@@ -340,19 +373,22 @@ class VoicePipelineController(
     fun runSampleDemo() {
         activeRefinementJob?.cancel()
         audioCapture.stop()
+        val lang = _settings.value.activeLanguage
+        val sample = if (lang == DictationLanguage.BULGARIAN) SAMPLE_RAW_DEMO_BG else SAMPLE_RAW_DEMO
         activeRefinementJob = scope.launch {
             _state.value = TranscriptState(
                 stage = PipelineStage.REFINING,
-                rawFinalText = SAMPLE_RAW_DEMO,
+                rawFinalText = sample,
                 activeMode = _settings.value.refinementMode,
+                activeLanguage = lang,
                 metrics = LatencyMetrics(
                     timeToFirstWordMs = 185L,
                     audioDurationMs = 9_400L,
-                    asrEngineName = "Sample Transcript"
+                    asrEngineName = "Sample (${lang.nativeLabel})"
                 )
             )
             runRefinement(
-                rawText = SAMPLE_RAW_DEMO,
+                rawText = sample,
                 mode = _settings.value.refinementMode,
                 audioDurationMs = 9_400L,
                 onComplete = null
@@ -380,6 +416,7 @@ class VoicePipelineController(
         val startRefineMs = SystemClock.elapsedRealtime()
         var refineTtftMs: Long? = null
         var refinerName: String
+        val activeLang = _settings.value.activeLanguage
 
         val refined = if (llmRefiner.isLoaded || activeLlmFile() != null) {
             if (!llmRefiner.isLoaded) {
@@ -391,7 +428,8 @@ class VoicePipelineController(
                     llmRefiner.refine(
                         rawTranscript = rawText,
                         mode = mode,
-                        glossary = _settings.value.customGlossary
+                        glossary = _settings.value.customGlossary,
+                        language = activeLang
                     ) { partial ->
                         if (refineTtftMs == null && partial.isNotBlank()) {
                             refineTtftMs = SystemClock.elapsedRealtime() - startRefineMs
@@ -401,15 +439,15 @@ class VoicePipelineController(
                 } catch (e: Throwable) {
                     Log.w(TAG, "LiteRT-LM refinement failed, falling back to heuristic", e)
                     refinerName = "${fallbackRefiner.engineLabel} (fallback)"
-                    fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary)
+                    fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, activeLang)
                 }
             } else {
                 refinerName = fallbackRefiner.engineLabel
-                fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary)
+                fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, activeLang)
             }
         } else {
             refinerName = fallbackRefiner.engineLabel
-            fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary)
+            fallbackRefiner.refine(rawText, mode, _settings.value.customGlossary, activeLang)
         }
 
         val totalRefineMs = (SystemClock.elapsedRealtime() - startRefineMs).coerceAtLeast(1L)

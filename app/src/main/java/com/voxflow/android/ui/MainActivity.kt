@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
                                         pipeline.setMode(mode)
                                     }
                                 },
+                                onLanguageSelected = { lang -> pipeline.setLanguage(lang) },
                                 onRunSampleDemo = { pipeline.runSampleDemo() },
                                 onClear = { pipeline.clear() },
                                 onNavigateToModels = { selectedTab = 1 }
@@ -177,10 +178,13 @@ class MainActivity : ComponentActivity() {
                                 onDownloadAsr = { id ->
                                     val info = ModelCatalog.findAsr(id)
                                     downloader.downloadAsrModel(info) {
-                                        scope.launch { settingsRepo.setActiveAsrModel(id) }
+                                        scope.launch { settingsRepo.setActiveLanguage(info.language, id) }
                                     }
                                 },
-                                onSelectAsr = { id -> scope.launch { settingsRepo.setActiveAsrModel(id) } },
+                                onSelectAsr = { id ->
+                                    val info = ModelCatalog.findAsr(id)
+                                    scope.launch { settingsRepo.setActiveLanguage(info.language, id) }
+                                },
                                 onDeleteAsr = { id -> downloader.deleteAsrModel(ModelCatalog.findAsr(id)) },
                                 onDownloadLlm = { id ->
                                     val info = ModelCatalog.findLlm(id) ?: return@ModelsScreen

@@ -137,6 +137,7 @@ class FloatingVoiceOverlayService : Service() {
         val expandedCard: LinearLayout = view.findViewById(R.id.layout_overlay_expanded)
         val tvStatus: TextView = view.findViewById(R.id.tv_overlay_status)
         val tvTranscript: TextView = view.findViewById(R.id.tv_overlay_transcript)
+        val btnLang: Button = view.findViewById(R.id.btn_overlay_lang)
         val btnMode: Button = view.findViewById(R.id.btn_overlay_mode)
         val btnCollapse: Button = view.findViewById(R.id.btn_overlay_collapse)
         val btnRecord: Button = view.findViewById(R.id.btn_overlay_record)
@@ -187,6 +188,10 @@ class FloatingVoiceOverlayService : Service() {
             btnBubble.visibility = View.VISIBLE
         }
 
+        btnLang.setOnClickListener {
+            pipeline.toggleLanguage()
+        }
+
         btnMode.setOnClickListener {
             val modes = RefinementMode.entries
             val next = modes[(pipeline.state.value.activeMode.ordinal + 1) % modes.size]
@@ -227,6 +232,7 @@ class FloatingVoiceOverlayService : Service() {
 
         scope.launch {
             pipeline.state.collectLatest { st ->
+                btnLang.text = st.activeLanguage.nativeLabel
                 btnMode.text = st.activeMode.shortLabel
                 when (st.stage) {
                     PipelineStage.IDLE -> {

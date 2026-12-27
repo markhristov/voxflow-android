@@ -1,5 +1,6 @@
 package com.voxflow.android.llm
 
+import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.domain.RefinementMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,5 +60,15 @@ class RuleBasedRefinerTest {
     @Test
     fun blankInputReturnsEmpty() {
         assertEquals("", refiner.refineSync("   ", RefinementMode.CLEAN))
+    }
+
+    @Test
+    fun bulgarianStripsFillersAndResolvesSelfCorrection() {
+        val raw = "ъъ здравей мария значи можем ли да се видим във вторник, всъщност не, в четвъртък в 3 часа, нали"
+        val out = refiner.refineSync(raw, RefinementMode.CLEAN, language = DictationLanguage.BULGARIAN)
+        assertFalse("Should strip 'ъъ': $out", out.contains("ъъ", ignoreCase = true))
+        assertFalse("Should replace 'вторник': $out", out.contains("вторник", ignoreCase = true))
+        assertTrue("Should keep 'четвъртък': $out", out.contains("четвъртък", ignoreCase = true))
+        assertTrue("Should end with '?': $out", out.endsWith("?"))
     }
 }

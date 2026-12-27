@@ -3,6 +3,16 @@ package com.voxflow.android.domain
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class DictationLanguage(
+    val code: String,
+    val label: String,
+    val nativeLabel: String
+) {
+    ENGLISH(code = "en", label = "English", nativeLabel = "EN"),
+    BULGARIAN(code = "bg", label = "Bulgarian", nativeLabel = "BG")
+}
+
+@Serializable
 enum class RefinementMode(
     val label: String,
     val shortLabel: String,
@@ -66,7 +76,8 @@ data class TranscriptState(
     val metrics: LatencyMetrics = LatencyMetrics(),
     val errorMessage: String? = null,
     val showingRaw: Boolean = false,
-    val activeMode: RefinementMode = RefinementMode.CLEAN
+    val activeMode: RefinementMode = RefinementMode.CLEAN,
+    val activeLanguage: DictationLanguage = DictationLanguage.ENGLISH
 ) {
     val liveCombinedText: String
         get() = listOf(committedText.trim(), interimText.trim())

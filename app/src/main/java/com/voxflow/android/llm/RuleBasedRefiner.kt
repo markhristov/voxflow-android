@@ -1,5 +1,6 @@
 package com.voxflow.android.llm
 
+import com.voxflow.android.domain.DictationLanguage
 import com.voxflow.android.domain.RefinementMode
 
 /**
@@ -15,9 +16,10 @@ class RuleBasedRefiner : TranscriptRefiner {
         rawTranscript: String,
         mode: RefinementMode,
         glossary: List<String>,
+        language: DictationLanguage,
         onToken: (String) -> Unit
     ): String {
-        val result = refineSync(rawTranscript, mode, glossary)
+        val result = refineSync(rawTranscript, mode, glossary, language)
         if (result.isNotEmpty()) {
             onToken(result)
         }
@@ -27,7 +29,8 @@ class RuleBasedRefiner : TranscriptRefiner {
     fun refineSync(
         rawTranscript: String,
         mode: RefinementMode,
-        glossary: List<String> = emptyList()
+        glossary: List<String> = emptyList(),
+        language: DictationLanguage = DictationLanguage.ENGLISH
     ): String {
         var text = rawTranscript.trim()
         if (text.isEmpty()) return ""
@@ -36,24 +39,24 @@ class RuleBasedRefiner : TranscriptRefiner {
         text = text.replace(Regex("\\s+"), " ")
         text = text.replace("—", ", ").replace("–", ", ")
 
-        // 1. Resolve spoken self-corrections (e.g., "Tuesday, actually no, Thursday")
-        text = resolveSelfCorrections(text)
+        // 1. Resolve spoken self-corrections (EN & BG)
+        text = resolveSelfCorrections(text, language)
 
         // 2. Remove standalone filler words and filler phrases
-        text = removeFillers(text)
+        text = removeFillers(text, language)
 
-        // 3. Remove immediate word stuttering ("the the" -> "the", "I I" -> "I")
-        text = text.replace(Regex("\\b(\\w+)(\\s+\\1\\b)+", RegexOption.IGNORE_CASE), "$1")
+        // 3. Remove immediate word stuttering ("the the" -> "the", "и и" -> "и")
+        text = text.replace(Regex("(?U)\\b([\\p{L}\\p{N}]+)(\\s+\\1\\b)+", RegexOption.IGNORE_CASE), "$1")
 
         // 4. Clean punctuation spacing
         text = cleanupSpacingAndPunctuation(text)
 
         // 5. Apply mode-specific formatting
         text = when (mode) {
-            RefinementMode.CLEAN -> finalizeSentences(text)
-            RefinementMode.PROFESSIONAL -> polishProfessional(finalizeSentences(text))
-            RefinementMode.BULLETS -> formatBullets(text)
-            RefinementMode.DEVELOPER -> applyDevFormatting(finalizeSentences(text))
+            RefinementMode.CLEAN -> finalizeSentences(text, language)
+            RefinementMode.PROFESSIONAL -> polishProfessional(finalizeSentences(text, language), language)
+            RefinementMode.BULLETS -> formatBullets(text, language)
+            RefinementMode.DEVELOPER -> applyDevFormatting(finalizeSentences(text, language))
         }
 
         // 6. Enforce exact custom glossary casing
@@ -62,8 +65,31 @@ class RuleBasedRefiner : TranscriptRefiner {
         return text.trim()
     }
 
-    private fun resolveSelfCorrections(input: String): String {
+    private fun resolveSelfCorrections(input: String, language: DictationLanguage): String {
         var text = input
+
+        if (language == DictationLanguage.BULGARIAN) {
+            // "забрави това" discards the clause immediately before it
+            val bgScratch = Regex(
+                "(?U)(?:^|[.!?]\\s+)[^.!?]*?\\bзабрави това\\b[,\\s]*",
+                RegexOption.IGNORE_CASE
+            )
+            text = bgScratch.replace(text) { match ->
+                match.value.takeWhile { it == '.' || it == '!' || it == '?' || it == ' ' }
+            }
+
+            // "вторник, всъщност не, четвъртък" or "в вторник, всъщност не, в четвъртък" -> "в четвъртък"
+            val bgPrepWordCorr = Regex(
+                "(?U)(?:\\b(?:в|във|на|за|от|до|с|със)\\s+)?([\\p{L}\\p{N}:]+)\\s*[,;]?\\s+(?:всъщност не|чакай не|не не|по-скоро|искам да кажа)\\s*[,;:]?\\s+((?:(?:в|във|на|за|от|до|с|със)\\s+)?[\\p{L}\\p{N}:]+)",
+                RegexOption.IGNORE_CASE
+            )
+            text = bgPrepWordCorr.replace(text) { m -> m.groupValues[2] }
+
+            text = text.replace(
+                Regex("(?U)\\b(?:всъщност не|чакай не|не не|искам да кажа)\\s*[,;:]?\\s*", RegexOption.IGNORE_CASE),
+                ""
+            )
+        }
 
         // "scratch that" discards the clause immediately before it
         val scratchRegex = Regex(
@@ -76,7 +102,6 @@ class RuleBasedRefiner : TranscriptRefiner {
         }
 
         // Replace "<old word(s)> actually no / wait no / I mean / sorry no <new>"
-        // Handles: "meet Tuesday, actually no, Thursday at 3" -> "meet Thursday at 3"
         val markerWordCorrection = Regex(
             "\\b([A-Za-z0-9:]+)\\s*[,;]?\\s+(?:actually no|wait no|sorry no|no wait|or rather|i mean)\\s*[,;:]?\\s+([A-Za-z0-9:]+)",
             RegexOption.IGNORE_CASE
@@ -92,8 +117,31 @@ class RuleBasedRefiner : TranscriptRefiner {
         return text.trim()
     }
 
-    private fun removeFillers(input: String): String {
+    private fun removeFillers(input: String, language: DictationLanguage): String {
         var text = input
+
+        if (language == DictationLanguage.BULGARIAN) {
+            val bgPhrases = listOf("в смисъл", "как да кажа", "така да се каже")
+            for (phrase in bgPhrases) {
+                text = text.replace(
+                    Regex("(?U)[,\\s]*\\b${Regex.escape(phrase)}\\b[,\\s]*", RegexOption.IGNORE_CASE),
+                    " "
+                )
+            }
+            text = text.replace(
+                Regex("(?U)[,\\s]*\\b(?:ъ+|ъъ+|мм+|ам+|амм+|ее+|хмм+)\\b[,\\s]*", RegexOption.IGNORE_CASE),
+                " "
+            )
+            text = text.replace(
+                Regex("(?U),\\s*(?:значи|нали|ами|такова)\\s*(?=[,.!?]|$)", RegexOption.IGNORE_CASE),
+                ""
+            )
+            text = text.replace(
+                Regex("(?U)(^|[.!?]\\s+)(?:ами|значи|такова)[,\\s]+", RegexOption.IGNORE_CASE),
+                "$1"
+            )
+        }
+
         val multiWordFillers = listOf(
             "you know",
             "kind of like",
@@ -141,7 +189,7 @@ class RuleBasedRefiner : TranscriptRefiner {
         return text.trim()
     }
 
-    private fun finalizeSentences(input: String): String {
+    private fun finalizeSentences(input: String, language: DictationLanguage): String {
         if (input.isBlank()) return ""
         val sb = StringBuilder()
         var capitalizeNext = true
@@ -157,20 +205,29 @@ class RuleBasedRefiner : TranscriptRefiner {
             }
         }
         var out = sb.toString().trim()
-        // Fix standalone lowercase "i"
-        out = out.replace(Regex("\\bi\\b"), "I")
-        out = out.replace(Regex("\\bi'"), "I'")
+        if (language == DictationLanguage.ENGLISH) {
+            out = out.replace(Regex("\\bi\\b"), "I")
+            out = out.replace(Regex("\\bi'"), "I'")
+        }
         if (out.isNotEmpty() && out.last() !in listOf('.', '!', '?', ':')) {
-            val isQuestion = Regex(
-                "^(?:can|could|would|should|will|do|does|did|is|are|was|were|what|where|when|why|how|who)\\b",
-                RegexOption.IGNORE_CASE
-            ).containsMatchIn(out)
+            val isQuestion = if (language == DictationLanguage.BULGARIAN) {
+                Regex(
+                    "(?U)(?:^(?:какво|къде|кога|защо|как|кой|коя|кое|кои|дали|може ли|искаш ли|ще може ли)\\b|\\bли\\b)",
+                    RegexOption.IGNORE_CASE
+                ).containsMatchIn(out)
+            } else {
+                Regex(
+                    "^(?:can|could|would|should|will|do|does|did|is|are|was|were|what|where|when|why|how|who)\\b",
+                    RegexOption.IGNORE_CASE
+                ).containsMatchIn(out)
+            }
             out += if (isQuestion) "?" else "."
         }
         return out
     }
 
-    private fun polishProfessional(input: String): String {
+    private fun polishProfessional(input: String, language: DictationLanguage): String {
+        if (language == DictationLanguage.BULGARIAN) return input
         var text = input
         val replacements = listOf(
             "gonna" to "going to",
@@ -198,16 +255,23 @@ class RuleBasedRefiner : TranscriptRefiner {
         return text
     }
 
-    private fun formatBullets(input: String): String {
+    private fun formatBullets(input: String, language: DictationLanguage): String {
+        val splitRegex = if (language == DictationLanguage.BULGARIAN) {
+            Regex("(?U)(?:[.!?]+\\s+|\\b(?:първо|второ|трето|също така|след това|после|накрая)\\b[,\\s]*)", RegexOption.IGNORE_CASE)
+        } else {
+            Regex("(?:[.!?]+\\s+|\\b(?:first|second|third|also|next|then|finally|and then)\\b[,\\s]*)", RegexOption.IGNORE_CASE)
+        }
         val clauses = input
-            .split(Regex("(?:[.!?]+\\s+|\\b(?:first|second|third|also|next|then|finally|and then)\\b[,\\s]*)", RegexOption.IGNORE_CASE))
+            .split(splitRegex)
             .map { cleanupSpacingAndPunctuation(it) }
             .filter { it.length > 2 }
 
         if (clauses.isEmpty()) return ""
         return clauses.joinToString("\n") { clause ->
-            val capitalized = clause.replaceFirstChar { it.uppercaseChar() }
-                .replace(Regex("\\bi\\b"), "I")
+            var capitalized = clause.replaceFirstChar { it.uppercaseChar() }
+            if (language == DictationLanguage.ENGLISH) {
+                capitalized = capitalized.replace(Regex("\\bi\\b"), "I")
+            }
             "- $capitalized"
         }
     }
