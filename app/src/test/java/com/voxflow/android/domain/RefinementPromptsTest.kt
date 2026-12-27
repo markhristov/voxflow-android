@@ -43,4 +43,16 @@ class RefinementPromptsTest {
         assertTrue(sys.contains("Bulgarian"))
         assertTrue(sys.contains("NEVER translate to English"))
     }
+
+    @Test
+    fun bilingualPromptPreservesBothScriptsWithoutTranslation() {
+        val sys = RefinementPrompts.buildSystemInstruction(
+            mode = RefinementMode.CLEAN,
+            glossary = listOf("VoxFlow"),
+            language = DictationLanguage.ENGLISH,
+            isBilingual = true
+        )
+        assertTrue(sys.contains("Mixed Bulgarian (Cyrillic) and English"))
+        assertTrue(sys.contains("NEVER translate Bulgarian to English"))
+    }
 }

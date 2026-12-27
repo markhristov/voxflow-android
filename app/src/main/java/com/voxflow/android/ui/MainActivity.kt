@@ -158,6 +158,13 @@ class MainActivity : ComponentActivity() {
                                         micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                     }
                                 },
+                                onContinueListening = {
+                                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                        pipeline.continueListening()
+                                    } else {
+                                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                },
                                 onStop = { pipeline.stopAndRefine() },
                                 onModeSelected = { mode ->
                                     if (state.rawFinalText.isNotBlank() && state.stage == com.voxflow.android.domain.PipelineStage.DONE) {

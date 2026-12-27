@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -114,6 +115,7 @@ fun DictateScreen(
     asrName: String,
     llmStatusLabel: String,
     onRequestMicAndStart: () -> Unit,
+    onContinueListening: () -> Unit,
     onStop: () -> Unit,
     onModeSelected: (RefinementMode) -> Unit,
     onLanguageSelected: (DictationLanguage) -> Unit,
@@ -316,7 +318,7 @@ fun DictateScreen(
                                     color = VoxColors.TextPrimary
                                 )
                                 Text(
-                                    text = "• Live",
+                                    text = "• Live (${state.activeLanguage.nativeLabel})",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = VoxColors.Cyan
                                 )
@@ -403,7 +405,16 @@ fun DictateScreen(
                     }
                 }
 
-                // Transcript Body
+                    // Live language-switch hint if the other language's model isn't downloaded yet
+                    AnimatedVisibility(visible = isListening && state.errorMessage != null) {
+                        Text(
+                            text = state.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VoxColors.Amber
+                        )
+                    }
+
+                    // Transcript Body
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -753,6 +764,38 @@ fun DictateScreen(
                         if (isListening) onStop() else onRequestMicAndStart()
                     }
                 )
+
+                // Right "+ Continue" button when Done so user can switch EN/BG and append to the same transcript
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = state.stage == PipelineStage.DONE && state.refinedText.isNotBlank(),
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = VoxColors.SurfaceElevated,
+                        border = BorderStroke(1.dp, VoxColors.Cyan.copy(alpha = 0.45f)),
+                        modifier = Modifier.clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onContinueListening()
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Continue", tint = VoxColors.Cyan, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "Append",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = VoxColors.Cyan,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
             }
         }
     }

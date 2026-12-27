@@ -11,12 +11,22 @@ object RefinementPrompts {
     fun buildSystemInstruction(
         mode: RefinementMode,
         glossary: List<String> = emptyList(),
-        language: DictationLanguage = DictationLanguage.ENGLISH
+        language: DictationLanguage = DictationLanguage.ENGLISH,
+        isBilingual: Boolean = false
     ): String {
-        val languageDirective = when (language) {
-            DictationLanguage.ENGLISH ->
+        val languageDirective = when {
+            isBilingual -> """
+                Language: Mixed Bulgarian (Cyrillic) and English.
+                - Preserve EVERY segment in its original language and script (keep Bulgarian in Cyrillic and English in Latin).
+                - NEVER translate Bulgarian to English or English to Bulgarian.
+                - Remove fillers in BOTH languages (um, uh, like, you know, ъъ, мм, ами, значи, в смисъл, нали).
+                - Resolve spoken self-corrections in BOTH languages.
+            """.trimIndent()
+
+            language == DictationLanguage.ENGLISH ->
                 "Language: English. Keep the output strictly in English."
-            DictationLanguage.BULGARIAN -> """
+
+            else -> """
                 Language: Bulgarian (Български, Cyrillic script).
                 - Keep the output STRICTLY in Bulgarian Cyrillic. NEVER translate to English.
                 - Remove Bulgarian fillers (ъъ, мм, ами, значи, в смисъл, такова, нали).

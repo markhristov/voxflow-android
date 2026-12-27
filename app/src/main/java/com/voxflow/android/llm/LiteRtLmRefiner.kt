@@ -116,7 +116,10 @@ class LiteRtLmRefiner(
             val activeEngine = engine
                 ?: throw IllegalStateException("LiteRT-LM engine is not initialized.")
 
-            val systemPrompt = RefinementPrompts.buildSystemInstruction(mode, glossary, language)
+            val hasCyrillic = rawTranscript.any { it in '\u0400'..'\u04FF' }
+            val hasLatin = rawTranscript.any { it in 'A'..'Z' || it in 'a'..'z' }
+            val isBilingual = hasCyrillic && hasLatin
+            val systemPrompt = RefinementPrompts.buildSystemInstruction(mode, glossary, language, isBilingual)
             val userPrompt = RefinementPrompts.buildUserPrompt(rawTranscript)
 
             val conversationConfig = ConversationConfig(

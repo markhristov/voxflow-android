@@ -44,11 +44,14 @@ class RuleBasedRefiner : TranscriptRefiner {
         text = text.replace(Regex("\\s+"), " ")
         text = text.replace("—", ", ").replace("–", ", ")
 
+        val hasCyrillic = text.any { it in '\u0400'..'\u04FF' }
+        val runBgRules = language == DictationLanguage.BULGARIAN || hasCyrillic
+
         // 1. Resolve spoken self-corrections (EN & BG)
-        text = resolveSelfCorrections(text, language)
+        text = resolveSelfCorrections(text, runBgRules)
 
         // 2. Remove standalone filler words and filler phrases
-        text = removeFillers(text, language)
+        text = removeFillers(text, runBgRules)
 
         // 3. Remove immediate word stuttering ("the the" -> "the", "и и" -> "и")
         text = text.replace(
@@ -73,10 +76,10 @@ class RuleBasedRefiner : TranscriptRefiner {
         return text.trim()
     }
 
-    private fun resolveSelfCorrections(input: String, language: DictationLanguage): String {
+    private fun resolveSelfCorrections(input: String, includeBulgarian: Boolean): String {
         var text = input
 
-        if (language == DictationLanguage.BULGARIAN) {
+        if (includeBulgarian) {
             val bgScratch = Regex(
                 "(?:^|[.!?]\\s+)[^.!?]*?${WB_START}забрави това$WB_END[,\\s]*",
                 RegexOption.IGNORE_CASE
@@ -120,10 +123,10 @@ class RuleBasedRefiner : TranscriptRefiner {
         return text.trim()
     }
 
-    private fun removeFillers(input: String, language: DictationLanguage): String {
+    private fun removeFillers(input: String, includeBulgarian: Boolean): String {
         var text = input
 
-        if (language == DictationLanguage.BULGARIAN) {
+        if (includeBulgarian) {
             val bgPhrases = listOf("в смисъл", "как да кажа", "така да се каже")
             for (phrase in bgPhrases) {
                 text = text.replace(

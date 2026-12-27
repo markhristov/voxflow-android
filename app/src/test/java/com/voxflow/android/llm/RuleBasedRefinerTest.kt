@@ -71,4 +71,14 @@ class RuleBasedRefinerTest {
         assertTrue("Should keep 'четвъртък': $out", out.contains("четвъртък", ignoreCase = true))
         assertTrue("Should end with '?': $out", out.endsWith("?"))
     }
+
+    @Test
+    fun bilingualTranscriptPreservesBothBulgarianAndEnglish() {
+        val raw = "ъъ здравей екип um we need to deploy the update днес"
+        val out = refiner.refineSync(raw, RefinementMode.CLEAN, language = DictationLanguage.ENGLISH)
+        assertFalse("Should strip BG filler: $out", out.contains("ъъ", ignoreCase = true))
+        assertFalse("Should strip EN filler: $out", out.contains(" um ", ignoreCase = true))
+        assertTrue("Should keep Bulgarian: $out", out.contains("здравей", ignoreCase = true) && out.contains("днес", ignoreCase = true))
+        assertTrue("Should keep English: $out", out.contains("deploy the update", ignoreCase = true))
+    }
 }
